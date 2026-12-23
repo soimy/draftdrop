@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Wrangler & Cloudflare local state
+.wrangler/
+.dev.vars
+.dev.vars.*
+worker-configuration.d.ts
+
+# macOS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
