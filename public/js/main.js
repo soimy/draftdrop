@@ -30,6 +30,8 @@ function parseRoute(pathname) {
 }
 
 function hideAllViews() {
+  const boot = $("viewBoot");
+  if (boot) boot.hidden = true;
   $("viewHome").hidden = true;
   $("viewGate").hidden = true;
   $("viewProject").hidden = true;
@@ -72,19 +74,26 @@ function openAuthorLogin() {
   $("authorKeyInput").focus();
 }
 
+let authChecked = false;
+
 async function refreshAuthState() {
   try {
     const me = await api.me();
     state.auth = me;
   } catch {
     state.auth = { authenticated: false, scope: null, projectId: null };
+  } finally {
+    authChecked = true;
   }
 }
 
 async function loadAndRenderProject(slug) {
-  hideAllViews();
   try {
     const data = await api.bootstrapProject(slug);
+    if (!data || !data.project) {
+      throw new Error("响应数据不完整，请点击重试");
+    }
+    hideAllViews();
     state.project = data.project;
     state.role = data.role;
     state.expired = data.expired;
@@ -156,6 +165,7 @@ async function loadAndRenderProject(slug) {
     renderWall();
     renderDrawerContent();
   } catch (err) {
+    hideAllViews();
     state.project = null;
     if (err.status === 401 && err.code === "PIN_REQUIRED") {
       document.title = `${err.data?.project?.title || "访问验证"} — DraftDrop`;
@@ -180,15 +190,31 @@ async function loadAndRenderProject(slug) {
       return;
     }
     $("viewGate").hidden = false;
-    $("viewGate").innerHTML = `<div class="gate-card"><h1 class="gate-title">加载失败</h1><p class="gate-sub">${err.message}</p></div>`;
+    $("viewGate").innerHTML = `
+      <div class="gate-card">
+        <h1 class="gate-title">加载失败</h1>
+        <p class="gate-sub" id="gateErrorMsg"></p>
+        <div class="controls" style="margin-top:8px;">
+          <button id="gateRetryBtn" type="button" class="icon-btn primary">重新加载</button>
+          <a href="/" class="icon-btn">返回首页</a>
+        </div>
+      </div>`;
+    $("gateErrorMsg").textContent = err.message || "网络异常，请重试";
+    $("gateRetryBtn").addEventListener("click", () => {
+      hideAllViews();
+      const boot = $("viewBoot");
+      if (boot) boot.hidden = false;
+      loadAndRenderProject(slug);
+    });
   }
 }
 
 async function renderRoute() {
   state.route = parseRoute(location.pathname);
   if (state.route.page === "home") {
-    hideAllViews();
     document.title = "DraftDrop · 设计稿投递与演进评审";
+    if (!authChecked) await refreshAuthState();
+    hideAllViews();
     await renderHomeView({
       navigate,
       onOpenAuthorLogin: openAuthorLogin,
@@ -411,7 +437,6 @@ async function bootstrap() {
   initDrawer((item) => openLightboxWithList([item], 0));
   initUpload(() => loadAndRenderProject(state.project.slug));
   bindGlobalUi();
-  await refreshAuthState();
   await renderRoute();
 }
 

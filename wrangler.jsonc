@@ -13,7 +13,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*", "/robots.txt"]
+    "run_worker_first": ["/api/*", "/media/*", "/cdn-media/*", "/robots.txt"]
   },
   "d1_databases": [
     {
@@ -41,7 +41,8 @@
   "vars": {
     "AUTHOR_EMAIL": "cidstudio@gmail.com",
     "SENDER_EMAIL": "noreply@nanoo.app",
-    "APP_ORIGIN": "https://draftdrop.nanoo.app"
+    "APP_ORIGIN": "https://draftdrop.nanoapp.cn",
+    "MEDIA_CDN_ORIGIN": "https://media.nanoapp.cn"
   },
   "observability": {
     "enabled": true,

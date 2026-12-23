@@ -25,7 +25,7 @@ export async function sendAccessRequestEmail(
     return { sent: false, error: "email_binding_not_configured" };
   }
 
-  const origin = (env.APP_ORIGIN || "https://draftdrop.nanoo.app").replace(/\/+$/, "");
+  const origin = (env.APP_ORIGIN || "https://draftdrop.nanoapp.cn").replace(/\/+$/, "");
   const cleanPath = params.requestedPath.startsWith("/p/")
     ? params.requestedPath
     : `/p/${params.projectSlug}`;

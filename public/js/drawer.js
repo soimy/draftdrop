@@ -1,5 +1,5 @@
 import { getItemComments, state } from "./state.js";
-import { $, COMMENT_TAGS, copyText, escapeHtml, showToast, STAGE_META } from "./utils.js";
+import { $, COMMENT_TAGS, copyText, escapeHtml, mediaPair, showToast, STAGE_META } from "./utils.js";
 
 let openItemCb = () => {};
 
@@ -68,7 +68,7 @@ export function renderDrawerContent() {
     const div = document.createElement("div");
     div.className = "saved-item";
     div.innerHTML = `
-      <img src="${escapeHtml(it.thumbUrl || it.mediaUrl)}" alt="" />
+      <img src="${escapeHtml(mediaPair(it, "thumb").primary)}" alt="" />
       <div class="saved-item-text">
         <div class="saved-item-title">${it.isStarred ? "★ " : ""}[${STAGE_META[it.stage]?.short || it.stage}] ${escapeHtml(it.title)}</div>
         <div class="saved-item-note">${[it.rating ? `${it.rating}★` : "", cmts ? `💬 ${cmts}` : "", it.description].filter(Boolean).join(" · ")}</div>

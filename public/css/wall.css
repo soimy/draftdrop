@@ -370,9 +370,13 @@
 }
 
 .card-media {
+  --media-bg: #ffffff;
+  --media-fg: #16181c;
+  --skeleton-tone: color-mix(in oklab, var(--media-bg), var(--media-fg) 8%);
+  --skeleton-highlight: color-mix(in oklab, var(--media-bg), var(--media-fg) 16%);
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #ffffff;
+  background: var(--media-bg);
   padding: 16px;
   display: flex;
   align-items: center;
@@ -383,7 +387,38 @@
 }
 
 .card-media.dark-plate {
-  background: #101318;
+  --media-bg: #101318;
+  --media-fg: #eef0f4;
+}
+
+.card-media.is-loading {
+  background-color: var(--skeleton-tone);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-media.is-loading {
+    background-image: linear-gradient(
+      110deg,
+      transparent 20%,
+      var(--skeleton-highlight) 50%,
+      transparent 80%
+    );
+    background-size: 220% 100%;
+    animation: dd-media-shimmer 1.6s linear infinite;
+  }
+}
+
+@keyframes dd-media-shimmer {
+  from { background-position: 110% 0; }
+  to { background-position: -110% 0; }
+}
+
+@media (forced-colors: active) {
+  .card-media.is-loading {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+    forced-color-adjust: none;
+  }
 }
 
 .card-media img {
@@ -393,8 +428,59 @@
   height: auto;
   object-fit: contain;
   display: block;
-  transition: transform 0.25s ease, filter 0.2s ease;
+  opacity: 0;
+  transition: opacity 0.22s ease, transform 0.25s ease, filter 0.2s ease;
   user-select: none;
+}
+
+.card-media.is-loaded img {
+  opacity: 1;
+}
+
+.card-media.is-error img {
+  opacity: 0;
+}
+
+.card-media-status {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.3;
+  background: rgba(16, 19, 25, 0.72);
+  color: #f0f2f6;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.card-media-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  color: color-mix(in oklab, var(--media-fg), transparent 28%);
+  background: var(--skeleton-tone);
+  font-size: 12px;
+  font-weight: 500;
+  border: 0;
+  cursor: pointer;
+}
+
+.card-media-error:hover {
+  background: var(--skeleton-highlight);
+  color: var(--media-fg);
+}
+
+.card-media-error-sub {
+  font-size: 11px;
+  opacity: 0.78;
 }
 
 .card:hover .card-media img {
@@ -634,8 +720,15 @@
   width: 24px;
   height: 18px;
   object-fit: contain;
-  background: #fff;
+  background: color-mix(in oklab, var(--surface), var(--text) 8%);
   border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.track-node img.is-ready {
+  background: #fff;
+  opacity: 1;
 }
 
 .track-arrow {

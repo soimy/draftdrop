@@ -8,6 +8,7 @@ import {
   COMMENT_TAGS,
   escapeHtml,
   formatTime,
+  mediaPair,
   showToast,
   STAGE_META,
 } from "./utils.js";
@@ -15,6 +16,102 @@ import { openRelationDialog, renderWall } from "./wall.js";
 
 let onDrawerRefresh = () => {};
 let descSaveTimer = null;
+let lbLoadToken = 0;
+let lbRetryTimer = null;
+const LB_MAX_AUTO_RETRIES = 2;
+
+function clearLbLoadTimers() {
+  if (lbRetryTimer) {
+    clearTimeout(lbRetryTimer);
+    lbRetryTimer = null;
+  }
+}
+
+function withRetryParam(url, token) {
+  if (!token) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}_r=${encodeURIComponent(String(token))}`;
+}
+
+function loadLightboxMedia(item, manualBust = "") {
+  const token = ++lbLoadToken;
+  clearLbLoadTimers();
+
+  const img = $("lbImg");
+  const box = $("lbCanvasBox");
+  const hint = $("lbLoadHint");
+  const retryBtn = $("lbRetryBtn");
+
+  img.alt = item.title;
+  img.style.aspectRatio = item.w && item.h ? `${item.w} / ${item.h}` : "";
+  hint.hidden = true;
+  retryBtn.hidden = true;
+  retryBtn.onclick = () => loadLightboxMedia(item, `m${Date.now()}`);
+
+  const thumbPair = mediaPair(item, "thumb");
+  const mainPair = mediaPair(item, "main");
+  const hasSeparateThumb = Boolean(thumbPair.fallback && thumbPair.fallback !== mainPair.fallback);
+  const hasMainFallback = Boolean(mainPair.fallback && mainPair.fallback !== mainPair.primary);
+  let retryCount = 0;
+
+  const startFullPreload = (targetUrl = mainPair.primary, bustToken = "") => {
+    const loader = new Image();
+    loader.decoding = "async";
+    loader.onload = () => {
+      if (token !== lbLoadToken) return;
+      clearLbLoadTimers();
+      img.src = loader.src;
+      img.classList.remove("is-preview");
+      box.classList.remove("is-loading");
+      hint.hidden = true;
+      retryBtn.hidden = true;
+    };
+    loader.onerror = () => {
+      if (token !== lbLoadToken) return;
+      clearLbLoadTimers();
+      if (retryCount < LB_MAX_AUTO_RETRIES) {
+        retryCount += 1;
+        const delayMs = retryCount === 1 ? 1200 : 3000;
+        const nextUrl = hasMainFallback ? mainPair.fallback : mainPair.primary;
+        const nextBust = retryCount === 1 && hasMainFallback ? "" : `${retryCount}-${Date.now()}`;
+        hint.textContent = `加载波动，重试中 (${retryCount}/${LB_MAX_AUTO_RETRIES})…`;
+        hint.hidden = false;
+        lbRetryTimer = setTimeout(() => {
+          if (token !== lbLoadToken) return;
+          startFullPreload(nextUrl, nextBust);
+        }, delayMs);
+        return;
+      }
+      hint.hidden = true;
+      retryBtn.textContent = hasSeparateThumb ? "高清加载失败 · 点击重试" : "加载失败 · 点击重试";
+      retryBtn.hidden = false;
+    };
+    loader.src = withRetryParam(targetUrl, bustToken);
+  };
+
+  if (hasSeparateThumb && !manualBust) {
+    // Show cached/fast thumbnail immediately while HD streams in background.
+    box.classList.remove("is-loading");
+    img.classList.add("is-preview");
+    img.src = thumbPair.primary;
+    hint.textContent = "高清加载中…";
+    hint.hidden = false;
+    startFullPreload(mainPair.primary, "");
+  } else if (hasSeparateThumb && manualBust) {
+    // Keep preview visible during manual HD retry.
+    box.classList.remove("is-loading");
+    img.classList.add("is-preview");
+    hint.textContent = "正在重试高清图…";
+    hint.hidden = false;
+    startFullPreload(mainPair.primary, manualBust);
+  } else {
+    box.classList.add("is-loading");
+    img.classList.remove("is-preview");
+    hint.textContent = "加载中…";
+    hint.hidden = false;
+    startFullPreload(mainPair.primary, manualBust);
+  }
+}
 
 function currentItem() {
   return state.lbList[state.lbIndex] || null;
@@ -222,8 +319,9 @@ function renderEvolutionAndRefs(item) {
       const parentEdge = parents.find((e) => e.sourceItemId === node.id);
       const card = document.createElement("div");
       card.className = "rel-card" + (node.id === item.id ? " current" : "");
+      const nodePair = mediaPair(node, "thumb");
       card.innerHTML = `
-        <img src="${escapeHtml(node.thumbUrl || node.mediaUrl)}" alt="" />
+        <img src="${escapeHtml(nodePair.primary)}" alt="" />
         <div class="rel-card-info">
           <div class="rel-card-title">[${escapeHtml(STAGE_META[node.stage]?.short || node.stage)}] ${escapeHtml(node.title)}</div>
           ${parentEdge?.note ? `<div class="field-hint">${escapeHtml(parentEdge.note)}</div>` : ""}
@@ -279,8 +377,9 @@ function renderEvolutionAndRefs(item) {
       if (!other) continue;
       const card = document.createElement("div");
       card.className = "rel-card";
+      const otherPair = mediaPair(other, "thumb");
       card.innerHTML = `
-        <img src="${escapeHtml(other.thumbUrl || other.mediaUrl)}" alt="" />
+        <img src="${escapeHtml(otherPair.primary)}" alt="" />
         <div class="rel-card-info">
           <div class="rel-card-title">${escapeHtml(other.title)}</div>
           <div class="rel-tags">
@@ -383,17 +482,17 @@ function renderCompareStage() {
         ? `<div class="lb-compare-side">
              <div class="lb-compare-pane">
                <span class="lb-compare-label">参照 · ${escapeHtml(target.title)}</span>
-               <img src="${escapeHtml(target.mediaUrl)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
+               <img src="${escapeHtml(mediaPair(target, "main").primary)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
              </div>
              <div class="lb-compare-pane">
                <span class="lb-compare-label">当前 · ${escapeHtml(item.title)}</span>
-               <img src="${escapeHtml(item.mediaUrl)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
+               <img src="${escapeHtml(mediaPair(item, "main").primary)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
              </div>
            </div>`
         : `<div class="lb-compare-slider-box" id="cmpSliderBox" style="--split:${state.lbCompareSplit}%">
-             <img src="${escapeHtml(item.mediaUrl)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
+             <img src="${escapeHtml(mediaPair(item, "main").primary)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
              <div class="lb-compare-overlay">
-               <img src="${escapeHtml(target.mediaUrl)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
+               <img src="${escapeHtml(mediaPair(target, "main").primary)}" class="${state.lbGray ? "grayscale" : ""}" alt="" />
              </div>
              <div class="lb-compare-divider" aria-hidden="true"></div>
            </div>
@@ -711,7 +810,21 @@ function renderFilmstrip() {
     btn.type = "button";
     btn.className = "film-thumb";
     btn.title = item.title;
-    btn.innerHTML = `<img src="${escapeHtml(item.thumbUrl || item.mediaUrl)}" alt="" loading="lazy" />${item.isStarred ? '<span class="film-star-dot"></span>' : ""}`;
+    const filmPair = mediaPair(item, "thumb");
+    const fImg = document.createElement("img");
+    fImg.alt = "";
+    fImg.loading = "lazy";
+    fImg.decoding = "async";
+    if (filmPair.fallback && filmPair.fallback !== filmPair.primary) {
+      fImg.addEventListener("error", () => { fImg.src = filmPair.fallback; }, { once: true });
+    }
+    fImg.src = filmPair.primary;
+    btn.appendChild(fImg);
+    if (item.isStarred) {
+      const dot = document.createElement("span");
+      dot.className = "film-star-dot";
+      btn.appendChild(dot);
+    }
     btn.addEventListener("click", () => showLightboxItem(idx));
     el.appendChild(btn);
   });
@@ -736,8 +849,7 @@ export function showLightboxItem(index) {
   closePinComposer();
   resetTransform();
 
-  $("lbImg").src = item.mediaUrl;
-  $("lbImg").alt = item.title;
+  loadLightboxMedia(item);
   $("lbIndex").textContent = `${state.lbIndex + 1} / ${state.lbList.length}`;
   const badge = $("lbStageBadge");
   badge.className = `stage-tag stage-${item.stage}`;
@@ -781,6 +893,12 @@ export function openLightboxWithList(list, index = 0) {
 }
 
 export function closeLightbox() {
+  lbLoadToken += 1;
+  clearLbLoadTimers();
+  $("lbLoadHint").hidden = true;
+  $("lbRetryBtn").hidden = true;
+  $("lbCanvasBox").classList.remove("is-loading");
+  $("lbImg").classList.remove("is-preview");
   closePinComposer();
   state.lbPinMode = false;
   state.lbCompareMode = null;

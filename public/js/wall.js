@@ -5,6 +5,7 @@ import {
   buildProjectGraph,
   copyText,
   escapeHtml,
+  mediaPair,
   RELATION_TAG_PRESETS,
   showToast,
   STAGE_META,
@@ -141,13 +142,197 @@ function bindCardDragSort(card, item, orderedList) {
   });
 }
 
+const MAX_IMAGE_AUTO_RETRIES = 2;
+const SLOW_HINT_DELAY_MS = 8000;
+
+let trackStripObserver = null;
+
+function withRetryParam(url, token) {
+  if (!token) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}_r=${encodeURIComponent(String(token))}`;
+}
+
+function hydrateTrackStrip(strip) {
+  if (!strip || strip.dataset.hydrated === "1") return;
+  strip.dataset.hydrated = "1";
+  strip.querySelectorAll("img[data-src]").forEach((img) => {
+    const src = img.dataset.src;
+    const fallback = img.dataset.fallback || "";
+    if (!src || img.getAttribute("src")) return;
+    img.addEventListener("load", () => img.classList.add("is-ready"), { once: true });
+    if (fallback && fallback !== src) {
+      img.addEventListener(
+        "error",
+        () => {
+          if (img.dataset.fellBack === "1") return;
+          img.dataset.fellBack = "1";
+          img.src = fallback;
+        },
+        { once: true },
+      );
+    }
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) img.classList.add("is-ready");
+  });
+}
+
+function observeTrackStrip(strip) {
+  if (typeof IntersectionObserver !== "function") {
+    hydrateTrackStrip(strip);
+    return;
+  }
+  if (!trackStripObserver) {
+    trackStripObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          trackStripObserver.unobserve(entry.target);
+          hydrateTrackStrip(entry.target);
+        }
+      },
+      { rootMargin: "120px 0px" },
+    );
+  }
+  trackStripObserver.observe(strip);
+}
+
+function attachResilientCardImage(media, img, baseUrl, opts = {}) {
+  const { priority = false, lazy = true, onReady = null, fallbackUrl = baseUrl } = opts;
+  const hasFallback = Boolean(fallbackUrl && fallbackUrl !== baseUrl);
+  let retryCount = 0;
+  let retryTimer = null;
+  let slowTimer = null;
+  let slowHintEl = null;
+  let errorBtn = null;
+
+  const clearTimers = () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    if (slowTimer) {
+      clearTimeout(slowTimer);
+      slowTimer = null;
+    }
+  };
+
+  const removeStatusUi = () => {
+    if (slowHintEl) {
+      slowHintEl.remove();
+      slowHintEl = null;
+    }
+    if (errorBtn) {
+      errorBtn.remove();
+      errorBtn = null;
+    }
+  };
+
+  const scheduleSlowHint = () => {
+    if (slowTimer) clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => {
+      if (!img.isConnected || media.classList.contains("is-loaded") || media.classList.contains("is-error")) {
+        return;
+      }
+      if (!slowHintEl) {
+        slowHintEl = document.createElement("span");
+        slowHintEl.className = "card-media-status";
+        slowHintEl.textContent = "弱网加载中…";
+        media.appendChild(slowHintEl);
+      }
+    }, SLOW_HINT_DELAY_MS);
+  };
+
+  const startLoad = (url = baseUrl, cacheBustToken = "") => {
+    clearTimers();
+    removeStatusUi();
+    media.classList.remove("is-loaded", "is-error");
+    media.classList.add("is-loading");
+    media.setAttribute("aria-busy", "true");
+    img.src = withRetryParam(url, cacheBustToken);
+    if (img.complete && img.naturalWidth > 0) {
+      markLoaded();
+      return;
+    }
+    scheduleSlowHint();
+  };
+
+  const markLoaded = () => {
+    clearTimers();
+    removeStatusUi();
+    media.classList.remove("is-loading", "is-error");
+    media.classList.add("is-loaded");
+    media.removeAttribute("aria-busy");
+    if (onReady) onReady();
+  };
+
+  const showError = () => {
+    clearTimers();
+    if (slowHintEl) {
+      slowHintEl.remove();
+      slowHintEl = null;
+    }
+    media.classList.remove("is-loading", "is-loaded");
+    media.classList.add("is-error");
+    media.removeAttribute("aria-busy");
+    if (!errorBtn) {
+      errorBtn = document.createElement("button");
+      errorBtn.type = "button";
+      errorBtn.className = "card-media-error";
+      errorBtn.innerHTML = `<span>加载失败 · 点击重试</span><span class="card-media-error-sub">网络超时或连接中断</span>`;
+      errorBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        retryCount = 0;
+        startLoad(baseUrl, `m${Date.now()}`);
+      });
+      media.appendChild(errorBtn);
+    }
+  };
+
+  img.alt = opts.alt || "";
+  img.decoding = "async";
+  if (priority) {
+    img.fetchPriority = "high";
+  } else if (lazy) {
+    img.loading = "lazy";
+  }
+
+  img.addEventListener("load", () => {
+    if (!img.isConnected) return;
+    markLoaded();
+  });
+
+  img.addEventListener("error", () => {
+    clearTimers();
+    if (!img.isConnected) return;
+    if (retryCount < MAX_IMAGE_AUTO_RETRIES) {
+      retryCount += 1;
+      const delayMs = retryCount === 1 ? 1200 : 3000;
+      const targetUrl = hasFallback ? fallbackUrl : baseUrl;
+      const bust = retryCount === 1 && hasFallback ? "" : `${retryCount}-${Date.now()}`;
+      retryTimer = setTimeout(() => {
+        if (!img.isConnected) return;
+        startLoad(targetUrl, bust);
+      }, delayMs);
+      return;
+    }
+    showError();
+  });
+
+  media.appendChild(img);
+  startLoad(baseUrl, "");
+}
+
 function buildItemCard(item, opts) {
-  const { graph, openList, track = null, extraBadge = "" } = opts;
+  const { graph, openList, track = null, extraBadge = "", cardIndex = 99 } = opts;
   const canManage = state.role.canManage;
   const comments = getItemComments(item.id);
   const refs = graph.refsOf.get(item.id) || [];
   const usedBy = graph.usedByOf.get(item.id) || [];
   const selected = state.selectedIds.has(item.id);
+  const mainPair = mediaPair(item, "thumb");
+  const mainSrc = mainPair.primary;
+  let activeStripImgs = [];
 
   const card = document.createElement("article");
   card.className =
@@ -156,7 +341,7 @@ function buildItemCard(item, opts) {
     (selected ? " is-selected" : "");
 
   const media = document.createElement("div");
-  media.className = "card-media" + (item.darkPlate ? " dark-plate" : "");
+  media.className = "card-media is-loading" + (item.darkPlate ? " dark-plate" : "");
   media.addEventListener("click", () => {
     if (state.batchMode) {
       toggleSelect(item.id);
@@ -167,11 +352,21 @@ function buildItemCard(item, opts) {
   });
 
   const img = document.createElement("img");
-  img.src = item.thumbUrl || item.mediaUrl;
-  img.alt = item.title;
-  img.loading = "lazy";
-  img.decoding = "async";
-  media.appendChild(img);
+  attachResilientCardImage(media, img, mainSrc, {
+    fallbackUrl: mainPair.fallback,
+    alt: item.title,
+    priority: cardIndex === 0,
+    lazy: cardIndex >= 2,
+    onReady: () => {
+      const resolvedSrc = img.currentSrc || mainSrc;
+      for (const sImg of activeStripImgs) {
+        if (!sImg.isConnected || sImg.getAttribute("src")) continue;
+        sImg.addEventListener("load", () => sImg.classList.add("is-ready"), { once: true });
+        sImg.src = resolvedSrc;
+        if (sImg.complete && sImg.naturalWidth > 0) sImg.classList.add("is-ready");
+      }
+    },
+  });
 
   const overlay = document.createElement("div");
   overlay.className = "card-overlay-top";
@@ -325,9 +520,33 @@ function buildItemCard(item, opts) {
       }
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "track-node" + (node.id === item.id ? " active" : "");
+      const isActive = node.id === item.id;
+      const nodePair = mediaPair(node, "thumb");
+      const nodeSrc = nodePair.primary;
+      btn.className = "track-node" + (isActive ? " active" : "");
       btn.title = `${STAGE_META[node.stage]?.label || node.stage}：${node.title}`;
-      btn.innerHTML = `<img src="${escapeHtml(node.thumbUrl || node.mediaUrl)}" alt="" loading="lazy" /><span>${escapeHtml(STAGE_META[node.stage]?.short || node.stage)}</span>`;
+      const thumbImg = document.createElement("img");
+      thumbImg.alt = "";
+      thumbImg.decoding = "async";
+      if (isActive || nodeSrc === mainSrc) {
+        // Reuse the main card image after it finishes loading to avoid duplicate concurrent fetches.
+        if (media.classList.contains("is-loaded")) {
+          thumbImg.src = img.currentSrc || nodeSrc;
+          thumbImg.classList.add("is-ready");
+        } else {
+          activeStripImgs.push(thumbImg);
+        }
+      } else {
+        thumbImg.loading = "lazy";
+        thumbImg.fetchPriority = "low";
+        thumbImg.dataset.src = nodeSrc;
+        if (nodePair.fallback && nodePair.fallback !== nodeSrc) {
+          thumbImg.dataset.fallback = nodePair.fallback;
+        }
+      }
+      const label = document.createElement("span");
+      label.textContent = STAGE_META[node.stage]?.short || node.stage;
+      btn.append(thumbImg, label);
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         state.trackPreviewId[track.id] = node.id;
@@ -335,7 +554,10 @@ function buildItemCard(item, opts) {
       });
       strip.appendChild(btn);
     });
+    card.addEventListener("pointerenter", () => hydrateTrackStrip(strip), { once: true });
+    card.addEventListener("focusin", () => hydrateTrackStrip(strip), { once: true });
     card.appendChild(strip);
+    observeTrackStrip(strip);
   }
 
   return card;
@@ -425,6 +647,7 @@ export function renderWall() {
           graph,
           openList: tr.items,
           track: tr,
+          cardIndex: i,
         });
         bindCardDragSort(card, displayItem, trackCovers);
         trackGrid.appendChild(card);
@@ -462,11 +685,15 @@ export function renderWall() {
         const skGrid = document.createElement("div");
         skGrid.className = "grid" + (state.wallGray ? " is-grayscale" : "");
         skGrid.style.setProperty("--cols", state.cols);
-        for (const it of scattered) {
-          const card = buildItemCard(it, { graph, openList: scattered });
+        scattered.forEach((it, i) => {
+          const card = buildItemCard(it, {
+            graph,
+            openList: scattered,
+            cardIndex: filteredTracks.length + i,
+          });
           bindCardDragSort(card, it, scattered);
           skGrid.appendChild(card);
-        }
+        });
         skZone.appendChild(skGrid);
       }
 
@@ -506,16 +733,17 @@ export function renderWall() {
     if (!sketches.length) {
       grid.innerHTML = `<div class="empty-state">草稿区暂无匹配稿件。</div>`;
     } else {
-      for (const it of sketches) {
+      sketches.forEach((it, i) => {
         const evolvedCount = (graph.childrenOf.get(it.id) || []).length;
         const card = buildItemCard(it, {
           graph,
           openList: sketches,
           extraBadge: evolvedCount ? `已深化 ${evolvedCount} 版` : "",
+          cardIndex: i,
         });
         bindCardDragSort(card, it, sketches);
         grid.appendChild(card);
-      }
+      });
     }
     container.appendChild(grid);
     $("statusCount").textContent = `草稿区独立视图 · 共 ${sketches.length} 张草稿`;
@@ -532,11 +760,11 @@ export function renderWall() {
     if (!refs.length) {
       grid.innerHTML = `<div class="empty-state">参考灵感库暂无素材。</div>`;
     } else {
-      for (const it of refs) {
-        const card = buildItemCard(it, { graph, openList: refs });
+      refs.forEach((it, i) => {
+        const card = buildItemCard(it, { graph, openList: refs, cardIndex: i });
         bindCardDragSort(card, it, refs);
         grid.appendChild(card);
-      }
+      });
     }
     container.appendChild(grid);
     $("statusCount").textContent = `参考点子库 · 共 ${refs.length} 张参考图`;

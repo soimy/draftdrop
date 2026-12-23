@@ -211,10 +211,76 @@ dialog.lightbox::backdrop {
   display: block;
   pointer-events: none;
   border-radius: 3px;
-  transition: filter 0.2s ease;
+  transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
 .lb-img.grayscale { filter: grayscale(100%) contrast(1.08); }
+
+.lb-canvas-box.is-loading {
+  min-width: min(360px, 68vw);
+  min-height: min(270px, 46vh);
+  border-radius: 6px;
+  background-color: rgba(128, 136, 152, 0.16);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lb-canvas-box.is-loading {
+    background-image: linear-gradient(
+      110deg,
+      transparent 20%,
+      rgba(128, 136, 152, 0.28) 50%,
+      transparent 80%
+    );
+    background-size: 220% 100%;
+    animation: lb-shimmer 1.6s linear infinite;
+  }
+}
+
+@keyframes lb-shimmer {
+  from { background-position: 110% 0; }
+  to { background-position: -110% 0; }
+}
+
+.lb-canvas-box.is-loading .lb-img {
+  opacity: 0;
+}
+
+.lb-img.is-preview {
+  opacity: 0.94;
+}
+
+.lb-load-hint,
+.lb-load-retry {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.lb-load-hint {
+  background: rgba(16, 19, 25, 0.78);
+  color: #f0f2f6;
+  pointer-events: none;
+}
+
+.lb-load-retry {
+  background: rgba(196, 43, 43, 0.94);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.lb-load-retry:hover {
+  background: #e04848;
+}
 
 /* Compare Mode */
 .lb-compare-wrap {

@@ -17,8 +17,23 @@
   <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/wall.css" />
   <link rel="stylesheet" href="/css/lightbox.css" />
+  <link rel="modulepreload" href="/js/main.js" />
+  <link rel="modulepreload" href="/js/api.js" />
+  <link rel="modulepreload" href="/js/state.js" />
+  <link rel="modulepreload" href="/js/utils.js" />
+  <link rel="modulepreload" href="/js/wall.js" />
+  <link rel="modulepreload" href="/js/lightbox.js" />
+  <link rel="modulepreload" href="/js/drawer.js" />
+  <link rel="modulepreload" href="/js/gate.js" />
+  <link rel="modulepreload" href="/js/dashboard.js" />
+  <link rel="modulepreload" href="/js/upload.js" />
 </head>
 <body>
+  <!-- View 0: Initial Loading State -->
+  <div id="viewBoot" class="center-shell" role="status">
+    <p class="gate-sub">正在加载项目…</p>
+  </div>
+
   <!-- View 1: Home / Author Dashboard -->
   <div id="viewHome" hidden></div>
 
@@ -168,6 +183,8 @@
         <div id="lbImgWrap" class="lb-img-wrap">
           <div id="lbCanvasBox" class="lb-canvas-box">
             <img id="lbImg" class="lb-img" alt="" />
+            <div id="lbLoadHint" class="lb-load-hint" role="status" hidden>高清加载中…</div>
+            <button id="lbRetryBtn" class="lb-load-retry" type="button" hidden>加载失败 · 点击重试</button>
             <div id="lbGuide" class="lb-guide" aria-hidden="true">
               <svg viewBox="0 0 120 120" preserveAspectRatio="none">
                 <line x1="60" y1="0" x2="60" y2="120" stroke="rgba(224,72,72,0.55)" stroke-width="0.4" stroke-dasharray="2 1.5" />

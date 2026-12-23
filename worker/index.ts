@@ -4,7 +4,7 @@ import { runDailyMaintenance } from "./lib/storage";
 import { authRoutes } from "./routes/auth";
 import { commentRoutes } from "./routes/comments";
 import { itemRoutes } from "./routes/items";
-import { mediaRoutes } from "./routes/media";
+import { cdnMediaRoutes, mediaRoutes } from "./routes/media";
 import { projectRoutes } from "./routes/projects";
 import { relationRoutes } from "./routes/relations";
 
@@ -18,7 +18,7 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/robots.txt", (c) => {
-  return c.text("User-agent: *\nDisallow: /p/\nDisallow: /api/\nDisallow: /media/\n");
+  return c.text("User-agent: *\nDisallow: /p/\nDisallow: /api/\nDisallow: /media/\nDisallow: /cdn-media/\n");
 });
 
 app.get("/api/health", (c) => c.json({ ok: true, service: "draftdrop" }));
@@ -38,6 +38,7 @@ app.route("/api/projects", itemRoutes);
 app.route("/api/projects", relationRoutes);
 app.route("/api/projects", commentRoutes);
 app.route("/media", mediaRoutes);
+app.route("/cdn-media", cdnMediaRoutes);
 
 app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 

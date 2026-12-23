@@ -27,6 +27,7 @@ import {
   getGlobalStorageStatus,
   purgeProjectMedia,
 } from "../lib/storage";
+import { createMediaCdnSigner } from "./media";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,47}$/;
 const PIN_RE = /^\d{4}$/;
@@ -264,6 +265,17 @@ projectRoutes.get("/:slug/bootstrap", async (c) => {
     ? commentsRes.results
     : commentsRes.results.filter((cm) => visibleIds.has(cm.item_id));
 
+  const signCdn = await createMediaCdnSigner(c.env, project);
+  const items = await Promise.all(
+    itemsRes.results.map(async (row) => {
+      const cdn = await signCdn(row);
+      return {
+        ...serializeItem(row),
+        ...cdn,
+      };
+    }),
+  );
+
   return c.json({
     project: serializeProject(project, isManager),
     role: {
@@ -273,7 +285,7 @@ projectRoutes.get("/:slug/bootstrap", async (c) => {
       canAdmin: canAdmin(actor),
     },
     expired: isProjectExpired(project),
-    items: itemsRes.results.map(serializeItem),
+    items,
     relations: relations.map(serializeRelation),
     comments: comments.map(serializeComment),
     ...(isManager

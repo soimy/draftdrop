@@ -351,12 +351,104 @@ test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
     const mediaWithPin = await fetch(`${BASE}${draftItem.mediaUrl}`, { headers: { Cookie: pinCookie } });
     assert.equal(mediaWithPin.status, 200);
     assert.equal(mediaWithPin.headers.get("content-type"), "image/svg+xml");
+    assert.equal(mediaWithPin.headers.get("cache-control"), "private, max-age=86400");
+    const draftEtag = mediaWithPin.headers.get("etag");
+    assert.ok(draftEtag, "media response must include ETag");
+    assert.equal(mediaWithPin.headers.get("x-media-cache"), "MISS");
+    await mediaWithPin.arrayBuffer();
+
+    // Second request should hit Worker Cache API (still private + auth-gated)
+    const mediaCached = await fetch(`${BASE}${draftItem.mediaUrl}?_r=1`, { headers: { Cookie: pinCookie } });
+    assert.equal(mediaCached.status, 200);
+    assert.equal(mediaCached.headers.get("cache-control"), "private, max-age=86400");
+    assert.equal(mediaCached.headers.get("x-media-cache"), "HIT");
+    assert.equal(mediaCached.headers.get("etag"), draftEtag);
+    assert.equal(Buffer.from(await mediaCached.arrayBuffer()).toString("utf8"), SVG_SAMPLE.toString("utf8"));
+
+    // Binary PNG keeps Content-Length and hits Cache API on second fetch
+    const pngMiss = await fetch(`${BASE}${refItem.mediaUrl}`, { headers: { Cookie: pinCookie } });
+    assert.equal(pngMiss.status, 200);
+    assert.equal(pngMiss.headers.get("content-length"), String(PNG_1X1.byteLength));
+    assert.equal(pngMiss.headers.get("x-media-cache"), "MISS");
+    await pngMiss.arrayBuffer();
+    const pngHit = await fetch(`${BASE}${refItem.mediaUrl}`, { headers: { Cookie: pinCookie } });
+    assert.equal(pngHit.status, 200);
+    assert.equal(pngHit.headers.get("x-media-cache"), "HIT");
+    await pngHit.arrayBuffer();
+
+    // Unauthenticated guest is STILL blocked even after cache is warm
+    const mediaNoPinWarm = await fetch(`${BASE}${draftItem.mediaUrl}`);
+    assert.equal(mediaNoPinWarm.status, 401);
+
+    // HEAD returns metadata without body (both warm and cold)
+    const mediaHead = await fetch(`${BASE}${draftItem.mediaUrl}`, {
+      method: "HEAD",
+      headers: { Cookie: pinCookie },
+    });
+    assert.equal(mediaHead.status, 200);
+    assert.equal(mediaHead.headers.get("etag"), draftEtag);
+    assert.equal(mediaHead.headers.get("content-length"), String(SVG_SAMPLE.byteLength));
+    assert.equal((await mediaHead.arrayBuffer()).byteLength, 0);
+
+    const p2Head = await fetch(`${BASE}${p2Item.mediaUrl}`, {
+      method: "HEAD",
+      headers: authHeaders,
+    });
+    assert.equal(p2Head.status, 200);
+    assert.equal(p2Head.headers.get("content-length"), String(PNG_1X1.byteLength));
+    assert.equal((await p2Head.arrayBuffer()).byteLength, 0);
+
+    // If-None-Match (exact and weak ETag) returns 304
+    const media304 = await fetch(`${BASE}${draftItem.mediaUrl}`, {
+      headers: { Cookie: pinCookie, "If-None-Match": draftEtag },
+    });
+    assert.equal(media304.status, 304);
+    assert.equal(media304.headers.get("etag"), draftEtag);
+
+    const media304Weak = await fetch(`${BASE}${draftItem.mediaUrl}`, {
+      headers: { Cookie: pinCookie, "If-None-Match": `W/${draftEtag}` },
+    });
+    assert.equal(media304Weak.status, 304);
+
+    // Hidden item: author warms cache, guest must STILL get 404
+    const hiddenMediaAuthor = await fetch(`${BASE}${sketchItem.mediaUrl}`, { headers: authHeaders });
+    assert.equal(hiddenMediaAuthor.status, 200);
+    assert.equal(hiddenMediaAuthor.headers.get("cache-control"), "private, max-age=86400");
+    await hiddenMediaAuthor.arrayBuffer();
+
+    // Hidden item must NOT expose CDN URLs even in author bootstrap
+    const authorBoot = await fetch(`${BASE}/api/projects/${p1.slug}/bootstrap`, { headers: authHeaders });
+    const ab = await authorBoot.json();
+    const abDraft = ab.items.find((i) => i.id === draftItem.id);
+    const abHidden = ab.items.find((i) => i.id === sketchItem.id);
+    assert.ok(abDraft.mediaCdnUrl?.startsWith("https://media.nanoapp.cn/cdn-media/"), "visible item should have signed CDN URL");
+    assert.equal(abHidden.mediaCdnUrl, undefined, "hidden item must not expose signed CDN URL");
+
+    // Signed /cdn-media/* route works without Cookie/Auth, caches as public, and rejects tamper/expiry/pin-rotate/expire
+    const cdnParsed = new URL(abDraft.mediaCdnUrl);
+    const cdnPath = cdnParsed.pathname + cdnParsed.search;
+
+    const cdnRes = await fetch(`${BASE}${cdnPath}`);
+    assert.equal(cdnRes.status, 200);
+    assert.match(cdnRes.headers.get("cache-control") || "", /^public, max-age=\d+$/);
+    assert.equal(cdnRes.headers.get("cross-origin-resource-policy"), "cross-origin");
+    assert.equal(Buffer.from(await cdnRes.arrayBuffer()).toString("utf8"), SVG_SAMPLE.toString("utf8"));
+
+    const cdnHead = await fetch(`${BASE}${cdnPath}`, { method: "HEAD" });
+    assert.equal(cdnHead.status, 200);
+    assert.equal((await cdnHead.arrayBuffer()).byteLength, 0);
+
+    const cdnBadSig = await fetch(`${BASE}${cdnParsed.pathname}?exp=${cdnParsed.searchParams.get("exp")}&pv=${cdnParsed.searchParams.get("pv")}&sig=invalid`);
+    assert.equal(cdnBadSig.status, 403);
+    assert.equal(cdnBadSig.headers.get("cache-control"), "no-store");
+
+    const cdnExpired = await fetch(`${BASE}${cdnParsed.pathname}?exp=1&pv=${cdnParsed.searchParams.get("pv")}&sig=${cdnParsed.searchParams.get("sig")}`);
+    assert.equal(cdnExpired.status, 403);
+    assert.equal(cdnExpired.headers.get("cache-control"), "no-store");
 
     const hiddenMediaGuest = await fetch(`${BASE}${sketchItem.mediaUrl}`, { headers: { Cookie: pinCookie } });
     assert.equal(hiddenMediaGuest.status, 404);
-
-    const hiddenMediaAuthor = await fetch(`${BASE}${sketchItem.mediaUrl}`, { headers: authHeaders });
-    assert.equal(hiddenMediaAuthor.status, 200);
+    globalThis.__draftCdnPathForPinRotate = cdnPath;
   }
 
   // 9. Comments boundary (disabled by default for guests)
@@ -389,6 +481,10 @@ test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
       headers: { Cookie: pinCookie },
     });
     assert.equal(oldCookieCheck.status, 401);
+
+    const oldCdnAfterPinRotate = await fetch(`${BASE}${globalThis.__draftCdnPathForPinRotate}`);
+    assert.equal(oldCdnAfterPinRotate.status, 403);
+    assert.equal(oldCdnAfterPinRotate.headers.get("cache-control"), "no-store");
   }
 
   // 11. Expiry & Maintenance Purge
@@ -402,6 +498,9 @@ test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
 
     const guestExpired = await fetch(`${BASE}/api/projects/${p1.slug}/bootstrap`);
     assert.equal(guestExpired.status, 410);
+
+    const guestExpiredMedia = await fetch(`${BASE}${draftItem.mediaUrl}`);
+    assert.equal(guestExpiredMedia.status, 410);
 
     const authorStillSees = await fetch(`${BASE}/api/projects/${p1.slug}/bootstrap`, { headers: authHeaders });
     assert.equal(authorStillSees.status, 200);

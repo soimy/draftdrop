@@ -115,6 +115,18 @@ export function bindImeSafeEnterSubmit(textarea, form) {
  * Group non-reference items into Evolution Tracks (connected components of `evolved_from`)
  * and isolate standalone `sketch` items into Scattered Sketches.
  */
+export function mediaPair(item, variant = "main") {
+  if (!item) return { primary: "", fallback: "" };
+  if (variant === "thumb") {
+    const fallback = item.thumbUrl || item.mediaUrl || "";
+    const primary = item.thumbCdnUrl || item.mediaCdnUrl || fallback;
+    return { primary, fallback };
+  }
+  const fallback = item.mediaUrl || "";
+  const primary = item.mediaCdnUrl || fallback;
+  return { primary, fallback };
+}
+
 export function buildProjectGraph(items, relations) {
   const byId = new Map(items.map((it) => [it.id, it]));
   const evoEdges = relations.filter(
