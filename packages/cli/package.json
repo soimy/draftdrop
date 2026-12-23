@@ -9,7 +9,7 @@
     "draftdrop-mcp": "./dist/mcp.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');for(const f of ['dist/cli.js','dist/mcp.js'])fs.chmodSync(f,0o755);\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/cli.test.mjs"
   },

@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { DraftDropClient, type RelationType, type Stage } from "./client.js";
+import { DraftDropClient, runDoctor, type RelationType, type Stage } from "./client.js";
 import { cropSplitImage, type NormalizedBox } from "./image.js";
 import { importWallConfig } from "./import-demo.js";
-import { archiveInboxFiles, resolveWorkspaceDir, scanInbox } from "./inbox.js";
+import {
+  archiveInboxFiles,
+  loadProjectConfig,
+  loadProjectConfigExact,
+  resolveWorkspaceDir,
+  scanDirectory,
+  scanInbox,
+  writeProjectConfig,
+  type LoadedProjectConfig,
+} from "./inbox.js";
 
 function splitCsv(val: string | undefined): string[] {
   if (!val) return [];
@@ -14,11 +23,32 @@ function splitCsv(val: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function makeClient(values: Record<string, unknown>): DraftDropClient {
+function makeClient(values: Record<string, unknown>, projectCfg: LoadedProjectConfig | null): DraftDropClient {
+  const flagUrl = typeof values.url === "string" ? values.url.trim() : "";
+  const envUrl = process.env.DRAFTDROP_URL?.trim() || "";
+  const baseUrl = flagUrl || envUrl || projectCfg?.config.baseUrl;
   return new DraftDropClient({
-    baseUrl: typeof values.url === "string" ? values.url : undefined,
+    baseUrl,
     apiKey: typeof values["api-key"] === "string" ? values["api-key"] : undefined,
   });
+}
+
+function resolveProjectSlug(values: Record<string, unknown>, projectCfg: LoadedProjectConfig | null): string {
+  const explicit = typeof values.project === "string" ? values.project.trim() : "";
+  return explicit || projectCfg?.config.projectSlug || "";
+}
+
+function resolveWorkspace(values: Record<string, unknown>, projectCfg: LoadedProjectConfig | null): string {
+  if (typeof values.workspace === "string" && values.workspace.trim()) {
+    return resolveWorkspaceDir(values.workspace);
+  }
+  if (process.env.DRAFTDROP_WORKSPACE?.trim()) {
+    return resolveWorkspaceDir(process.env.DRAFTDROP_WORKSPACE);
+  }
+  if (projectCfg?.config.workspace) {
+    return path.resolve(projectCfg.configDir, projectCfg.config.workspace);
+  }
+  return resolveWorkspaceDir();
 }
 
 function printJson(data: unknown) {
@@ -29,15 +59,23 @@ function printHelp() {
   process.stdout.write(`DraftDrop CLI — local inbox, sharp image tools & remote publishing
 
 Usage:
+  draftdrop doctor [--offline] [--dir <dir>]
+  draftdrop init [--project <slug>] [--url <baseUrl>] [--workspace <dir>] [--dir <dir>]
+  draftdrop scan [dir] [--depth <4>] [--workspace <dir>]
   draftdrop inbox scan [--workspace <dir>]
-  draftdrop inbox archive --project <slug> --originals <p1,p2> [--derived <d1,d2>] [--item-ids <id1,id2>] [--note <text>] [--workspace <dir>]
+  draftdrop inbox archive [--project <slug>] --originals <p1,p2> [--derived <d1,d2>] [--item-ids <id1,id2>] [--note <text>] [--workspace <dir>]
   draftdrop image split <file> [--out <dir>] [--auto] [--boxes <json>] [--trim] [--enhance-sketch] [--rotate <deg>] [--format webp|png]
   draftdrop project ls
+  draftdrop project show [--project <slug>]
   draftdrop project create --title <title> [--mark <mark>] [--subtitle <text>] [--slug <slug>] [--pin <4digits>] [--days <30>]
-  draftdrop upload <file> --project <slug> [--stage reference|sketch|draft|revision|final] [--title <title>] [--desc <desc>] [--tags <a,b>] [--parent <id>] [--ref <id>] [--ref-tags <a,b>] [--keep-original] [--dark-plate]
-  draftdrop link --project <slug> --source <id> --target <id> --type <evolved_from|inspired_by> [--tags <a,b>] [--note <text>]
-  draftdrop item update --project <slug> --id <itemId> [--rating <0-5>] [--star|--unstar] [--hide|--unhide] [--stage <stage>] [--title <title>] [--desc <desc>]
+  draftdrop upload <file> [--project <slug>] [--stage reference|sketch|draft|revision|final] [--title <title>] [--desc <desc>] [--tags <a,b>] [--parent <id>] [--ref <id>] [--ref-tags <a,b>] [--keep-original] [--dark-plate]
+  draftdrop link [--project <slug>] --source <id> --target <id> --type <evolved_from|inspired_by> [--tags <a,b>] [--note <text>]
+  draftdrop item update [--project <slug>] --id <itemId> [--rating <0-5>] [--star|--unstar] [--hide|--unhide] [--stage <stage>] [--title <title>] [--desc <desc>]
   draftdrop import-demo [--config examples/demo-wall/wall.config.json] [--slug <slug>] [--pin <4digits>] [--limit <n>]
+
+Project config (.draftdrop.json, non-secret metadata only):
+  Walks upward from cwd to load default projectSlug, baseUrl, and workspace.
+  API keys are NEVER read from or written to .draftdrop.json.
 
 Global options / env vars:
   --url <baseUrl>       (env: DRAFTDROP_URL, default: https://draftdrop.nanoo.app)
@@ -55,6 +93,9 @@ async function main() {
       url: { type: "string" },
       "api-key": { type: "string" },
       workspace: { type: "string" },
+      dir: { type: "string" },
+      depth: { type: "string" },
+      offline: { type: "boolean" },
       project: { type: "string", short: "p" },
       originals: { type: "string" },
       derived: { type: "string" },
@@ -102,28 +143,75 @@ async function main() {
 
   const [cmd, sub, arg3] = positionals;
 
+  if (cmd === "doctor") {
+    const report = await runDoctor({
+      cwd: typeof values.dir === "string" ? values.dir : process.cwd(),
+      baseUrl: typeof values.url === "string" ? values.url : undefined,
+      apiKey: typeof values["api-key"] === "string" ? values["api-key"] : undefined,
+      offline: Boolean(values.offline),
+    });
+    printJson(report);
+    return;
+  }
+
+  if (cmd === "init") {
+    const targetDir = typeof values.dir === "string" ? values.dir : process.cwd();
+    let existing: LoadedProjectConfig | null = null;
+    try {
+      existing = await loadProjectConfigExact(targetDir);
+    } catch {
+      // Allow init to repair a malformed or invalid .draftdrop.json in targetDir
+      existing = null;
+    }
+    const projectSlug = typeof values.project === "string" ? values.project.trim() : undefined;
+    const baseUrl = typeof values.url === "string" ? values.url.trim() : undefined;
+    const workspace = typeof values.workspace === "string" ? values.workspace.trim() : undefined;
+    const nextCfg = {
+      projectSlug: projectSlug !== undefined ? projectSlug : existing?.config.projectSlug,
+      baseUrl: baseUrl !== undefined ? baseUrl : existing?.config.baseUrl,
+      workspace: workspace !== undefined ? workspace : existing?.config.workspace,
+    };
+    const written = await writeProjectConfig(targetDir, nextCfg);
+    printJson({
+      configPath: written.configPath,
+      config: written.config,
+      note: "Stored non-secret metadata only. Keep DRAFTDROP_API_KEY in environment variables.",
+    });
+    return;
+  }
+
+  if (cmd === "scan") {
+    const targetDir = sub || (typeof values.dir === "string" ? values.dir : process.cwd());
+    const targetCfg = await loadProjectConfig(targetDir);
+    const res = await scanDirectory(targetDir, {
+      maxDepth: typeof values.depth === "string" ? Number(values.depth) : undefined,
+      workspaceDir: resolveWorkspace(values, targetCfg),
+    });
+    printJson(res);
+    return;
+  }
+
+  const projectCfg = await loadProjectConfig();
+
   if (cmd === "inbox" && sub === "scan") {
-    const res = await scanInbox(resolveWorkspaceDir(typeof values.workspace === "string" ? values.workspace : undefined));
+    const res = await scanInbox(resolveWorkspace(values, projectCfg));
     printJson(res);
     return;
   }
 
   if (cmd === "inbox" && sub === "archive") {
-    const projectSlug = String(values.project || "").trim();
+    const projectSlug = resolveProjectSlug(values, projectCfg);
     const originalPaths = splitCsv(typeof values.originals === "string" ? values.originals : "");
     if (!projectSlug || !originalPaths.length) {
-      throw new Error("--project and --originals are required");
+      throw new Error("--project (or .draftdrop.json projectSlug) and --originals are required");
     }
-    const res = await archiveInboxFiles(
-      resolveWorkspaceDir(typeof values.workspace === "string" ? values.workspace : undefined),
-      {
-        projectSlug,
-        originalPaths,
-        derivedPaths: splitCsv(typeof values.derived === "string" ? values.derived : ""),
-        itemIds: splitCsv(typeof values["item-ids"] === "string" ? values["item-ids"] : ""),
-        note: typeof values.note === "string" ? values.note : "",
-      },
-    );
+    const res = await archiveInboxFiles(resolveWorkspace(values, projectCfg), {
+      projectSlug,
+      originalPaths,
+      derivedPaths: splitCsv(typeof values.derived === "string" ? values.derived : ""),
+      itemIds: splitCsv(typeof values["item-ids"] === "string" ? values["item-ids"] : ""),
+      note: typeof values.note === "string" ? values.note : "",
+    });
     printJson(res);
     return;
   }
@@ -131,7 +219,7 @@ async function main() {
   if (cmd === "image" && sub === "split") {
     const inputFile = arg3;
     if (!inputFile) throw new Error("Input image file path is required");
-    const ws = resolveWorkspaceDir(typeof values.workspace === "string" ? values.workspace : undefined);
+    const ws = resolveWorkspace(values, projectCfg);
     const outDir =
       typeof values.out === "string"
         ? values.out
@@ -152,13 +240,21 @@ async function main() {
   }
 
   if (cmd === "project" && sub === "ls") {
-    const client = makeClient(values);
+    const client = makeClient(values, projectCfg);
     printJson(await client.listProjects());
     return;
   }
 
+  if (cmd === "project" && sub === "show") {
+    const slug = resolveProjectSlug(values, projectCfg);
+    if (!slug) throw new Error("--project (or .draftdrop.json projectSlug) is required");
+    const client = makeClient(values, projectCfg);
+    printJson(await client.bootstrapProject(slug));
+    return;
+  }
+
   if (cmd === "project" && sub === "create") {
-    const client = makeClient(values);
+    const client = makeClient(values, projectCfg);
     const title = String(values.title || "").trim();
     if (!title) throw new Error("--title is required");
     const res = await client.createProject({
@@ -174,15 +270,18 @@ async function main() {
       ...res,
       shareUrl: `${client.baseUrl}/p/${slug}`,
       sketchesUrl: `${client.baseUrl}/p/${slug}/sketches`,
+      referencesUrl: `${client.baseUrl}/p/${slug}/references`,
     });
     return;
   }
 
   if (cmd === "upload") {
     const filePath = sub;
-    const slug = String(values.project || "").trim();
-    if (!filePath || !slug) throw new Error("Usage: draftdrop upload <file> --project <slug>");
-    const client = makeClient(values);
+    const slug = resolveProjectSlug(values, projectCfg);
+    if (!filePath || !slug) {
+      throw new Error("Usage: draftdrop upload <file> [--project <slug>] (or bind .draftdrop.json)");
+    }
+    const client = makeClient(values, projectCfg);
     const res = await client.uploadFile(slug, filePath, {
       stage: (typeof values.stage === "string" ? values.stage : "sketch") as Stage,
       title: typeof values.title === "string" ? values.title : undefined,
@@ -214,14 +313,14 @@ async function main() {
   }
 
   if (cmd === "link") {
-    const slug = String(values.project || "").trim();
+    const slug = resolveProjectSlug(values, projectCfg);
     const sourceItemId = String(values.source || "").trim();
     const targetItemId = String(values.target || "").trim();
     const relationType = String(values.type || "evolved_from").trim() as RelationType;
     if (!slug || !sourceItemId || !targetItemId) {
-      throw new Error("--project, --source, and --target are required");
+      throw new Error("--project (or .draftdrop.json projectSlug), --source, and --target are required");
     }
-    const client = makeClient(values);
+    const client = makeClient(values, projectCfg);
     const res = await client.createRelation(slug, {
       sourceItemId,
       targetItemId,
@@ -234,10 +333,12 @@ async function main() {
   }
 
   if (cmd === "item" && sub === "update") {
-    const slug = String(values.project || "").trim();
+    const slug = resolveProjectSlug(values, projectCfg);
     const itemId = String(values.id || "").trim();
-    if (!slug || !itemId) throw new Error("--project and --id are required");
-    const client = makeClient(values);
+    if (!slug || !itemId) {
+      throw new Error("--project (or .draftdrop.json projectSlug) and --id are required");
+    }
+    const client = makeClient(values, projectCfg);
     const payload: Parameters<DraftDropClient["updateItem"]>[2] = {};
     if (typeof values.title === "string") payload.title = values.title;
     if (typeof values.desc === "string") payload.description = values.desc;
@@ -252,7 +353,7 @@ async function main() {
   }
 
   if (cmd === "import-demo") {
-    const client = makeClient(values);
+    const client = makeClient(values, projectCfg);
     const configPath = typeof values.config === "string" ? values.config : "examples/demo-wall/wall.config.json";
     const res = await importWallConfig(client, {
       configPath,

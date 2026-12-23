@@ -2,7 +2,7 @@
 
 > 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，全栈运行在 Cloudflare Workers Free 额度内。
 
-## 核心能力（Phase 1）
+## 核心能力
 
 - **多项目隔离与短链分享**：每个项目拥有独立 D1/R2 隔离空间与 8 位去混淆短链（`/p/<slug>`），首页 `/` 不暴露项目列表。
 - **默认 4 位 PIN 防爬虫门禁 & 邮箱申请**：所有项目默认需 4 位 PIN 访问，附限流与 `noindex`；无 PIN 访客可在同屏提交邮箱，Worker 通过 Cloudflare 原生 `send_email` 直投通知给作者（收件邮箱通过 `AUTHOR_EMAIL` 配置）。
@@ -22,9 +22,10 @@ draftdrop/
 ├── wrangler.jsonc                # Workers / Static Assets / D1 / R2 / Cron / send_email 配置
 ├── worker/                       # Cloudflare Workers API（TypeScript + Hono）+ D1 迁移
 ├── public/                       # 零框架原生静态前端（HTML / CSS / ES Modules）
-├── packages/cli/                 # 本地 inbox/sharp 工具、draftdrop CLI 与 draftdrop-mcp
+├── packages/cli/                 # 本地目录扫描/inbox/sharp 工具、draftdrop CLI 与 draftdrop-mcp
+├── skills/draftdrop/SKILL.md     # 面向 AI Agent 的设计稿直投 & 整理工作流指引
 ├── examples/demo-wall/           # 历史演示素材（可用 draftdrop import-demo 导入测试）
-└── docs/dev/                     # 阶段开发规划文档
+└── docs/dev/                     # 阶段开发规划文档（phase-1-plan / phase-1-handoff / phase-2-agent-workflow）
 ```
 
 ## 快速开始
@@ -68,12 +69,32 @@ npm run deploy
 
 > 如需更换接收访客 PIN 申请的作者邮箱：先在 Cloudflare Email Routing 验证新邮箱，再同步更新 `wrangler.jsonc` 中的 `vars.AUTHOR_EMAIL` 与 `send_email[0].allowed_destination_addresses` 并重新部署。
 
-## 本地 CLI 与 MCP 使用
+## 本地 CLI、MCP 与 Agent 直投使用
 
-先构建本地工具包：
+### 喂给 Agent 的一句话提示词（推荐）
+
+在任意**设计方案项目目录**里打开你的 AI Agent（Antigravity / Claude Code / Cursor），直接发送下面这段提示词，即可完成本机部署检查、环境自检、只读扫描项目仓库，并在**自然语言向你确认提交范围后**开始处理和上传作品：
+
+**通用版（直接复制，本机未安装时自动从 GitHub 部署）：**
+
+```text
+请检查本机是否已安装 draftdrop；若未安装，先克隆 https://github.com/soimy/draftdrop.git 到 ~/.draftdrop-cli 并构建链接 packages/cli（在 packages/cli 内执行 npm link，密钥只走环境变量绝不落盘），然后阅读其中的 skills/draftdrop/SKILL.md，运行 draftdrop doctor 与只读 scan 扫描当前设计项目目录并查看可关联的 DraftDrop 项目状态，先用自然语言向我确认拟提交的文件范围、阶段分组、切分/关联方案及是否绑定 .draftdrop.json，等我确认后再处理并上传设计稿。
+```
+
+**已有本地克隆版（把 `<draftdrop-repo>` 替换为本地路径）：**
+
+```text
+请按 <draftdrop-repo>/skills/draftdrop/SKILL.md 在本机检查并部署 DraftDrop CLI（未链接则构建并在 packages/cli 目录内执行 npm link，密钥只走环境变量绝不落盘），运行 draftdrop doctor 和只读 scan 扫描当前设计项目目录并查看可关联的 DraftDrop 项目状态，先用自然语言向我确认拟提交的文件范围、阶段分组、切分/关联方案及是否绑定 .draftdrop.json，等我确认后再执行上传与归档。
+```
+
+> 详细设计见 [docs/dev/phase-2-agent-workflow.md](./docs/dev/phase-2-agent-workflow.md)，完整操作规范见 [skills/draftdrop/SKILL.md](./skills/draftdrop/SKILL.md)。
+
+### 手动构建与全局链接
 
 ```bash
+npm --prefix packages/cli install
 npm run cli:build
+(cd packages/cli && npm link)   # 可选：链接后可在任意设计目录直接运行 draftdrop
 ```
 
 ### CLI 示例
@@ -81,22 +102,24 @@ npm run cli:build
 ```bash
 export DRAFTDROP_URL="https://draftdrop.nanoo.app"
 export DRAFTDROP_API_KEY="dd_k_..." # 或 MASTER_API_KEY
+
+# 【推荐】设计方案项目目录直投模式
+draftdrop doctor                                # 检查连通性、鉴权范围与 .draftdrop.json（绝不回显密钥）
+draftdrop scan                                  # 只读扫描当前目录图片（跳过 .git / node_modules 等，不动原文件）
+draftdrop init --project <slug>                 # 可选：写入非敏感 .draftdrop.json（绝不含密钥）
+draftdrop project show                          # 读取已有稿件 ID / 阶段 / 标签 / contentHash，便于去重与演进关联
+draftdrop image split ./sheet.jpg --auto --enhance-sketch --trim
+draftdrop upload ./crop_01.webp --stage sketch --title "手绘构思 01" --desc "初步构思说明"
+draftdrop inbox archive --originals ./sheet.jpg --derived ./crop_01.webp   # 可选：外部原图仅复制归档，不动原文件
+
+# 【备选】统一 inbox/ 收件箱模式
 export DRAFTDROP_WORKSPACE="$HOME/DraftDropWorkspace"
-
-# 扫描本地 inbox/
-node packages/cli/dist/cli.js inbox scan
-
-# 多手绘草图自动切分 + 纸绘增强
-node packages/cli/dist/cli.js image split "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --auto --enhance-sketch --trim
-
-# 上传稿件并关联父稿/参考图
-node packages/cli/dist/cli.js upload ./crop_01.webp --project <slug> --stage sketch --title "手绘构思 01" --desc "初步构思说明"
-
-# 归档本地原图与派生图（不丢失原图、不落盘密钥）
-node packages/cli/dist/cli.js inbox archive --project <slug> --originals "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --derived ./crop_01.webp
+draftdrop inbox scan
+draftdrop image split "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --auto --enhance-sketch --trim
+draftdrop inbox archive --project <slug> --originals "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --derived ./crop_01.webp
 
 # 导入自带演示项目
-node packages/cli/dist/cli.js import-demo --slug demo-zhixun --pin 2026
+draftdrop import-demo --slug demo-zhixun --pin 2026
 ```
 
 ### MCP Server 配置（供 Claude / Antigravity / Cursor 调用）
@@ -106,7 +129,7 @@ node packages/cli/dist/cli.js import-demo --slug demo-zhixun --pin 2026
   "mcpServers": {
     "draftdrop": {
       "command": "node",
-      "args": ["/Users/sym/Repo/draftdrop/packages/cli/dist/mcp.js"],
+      "args": ["/path/to/draftdrop/packages/cli/dist/mcp.js"],
       "env": {
         "DRAFTDROP_URL": "https://draftdrop.nanoo.app",
         "DRAFTDROP_API_KEY": "<your-api-key>",
@@ -117,7 +140,9 @@ node packages/cli/dist/cli.js import-demo --slug demo-zhixun --pin 2026
 }
 ```
 
-暴露原子工具：`inbox_scan`、`image_crop_split`、`inbox_archive`、`project_list`、`project_create`、`draft_upload`、`draft_link`、`draft_manage`、`import_wall_config`。
+暴露 12 个原子工具：`env_doctor`、`dir_scan`、`inbox_scan`、`image_crop_split`、`inbox_archive`、`project_list`、`project_get`、`project_create`、`draft_upload`、`draft_link`、`draft_manage`、`import_wall_config`。
+
+配合 Agent Skill 指引文件：[skills/draftdrop/SKILL.md](./skills/draftdrop/SKILL.md)（可复制到 `~/.agents/skills/draftdrop/` 或直接让 Agent 按路径读取）。
 
 ## License
 

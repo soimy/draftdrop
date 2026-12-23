@@ -3,10 +3,16 @@ import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { DraftDropClient } from "./client.js";
+import { DraftDropClient, runDoctor } from "./client.js";
 import { cropSplitImage } from "./image.js";
 import { importWallConfig } from "./import-demo.js";
-import { archiveInboxFiles, resolveWorkspaceDir, scanInbox } from "./inbox.js";
+import {
+  archiveInboxFiles,
+  loadProjectConfig,
+  resolveWorkspaceDir,
+  scanDirectory,
+  scanInbox,
+} from "./inbox.js";
 
 const server = new McpServer({
   name: "draftdrop-mcp",
@@ -22,6 +28,52 @@ function jsonResult(data: unknown) {
 function getClient(baseUrl?: string) {
   return new DraftDropClient({ baseUrl });
 }
+
+server.tool(
+  "env_doctor",
+  "Check DraftDrop CLI/MCP readiness: Node version, .draftdrop.json validity (zero secrets), DRAFTDROP_URL health, and DRAFTDROP_API_KEY auth scope without ever printing secrets.",
+  {
+    dir: z.string().optional().describe("Design project directory to inspect for .draftdrop.json (defaults to cwd)"),
+    baseUrl: z.string().optional(),
+    offline: z.boolean().optional().describe("Skip remote network checks"),
+  },
+  async ({ dir, baseUrl, offline }) => {
+    const report = await runDoctor({ cwd: dir, baseUrl, offline });
+    return jsonResult(report);
+  },
+);
+
+server.tool(
+  "dir_scan",
+  "Read-only scan of any design project directory for images (skips hidden and build directories; returns relative/absolute paths, dimensions, SHA-256, and alreadyArchived flags). Never creates directories or modifies files.",
+  {
+    dir: z.string().min(1).describe("Design project directory to scan"),
+    maxDepth: z.number().int().min(0).max(8).optional().describe("Maximum subdirectory depth (default: 4)"),
+    workspace: z.string().optional().describe("Optional workspace directory containing archive/manifest.json for alreadyArchived checks"),
+  },
+  async ({ dir, maxDepth, workspace }) => {
+    let workspaceDir: string | undefined;
+    if (workspace?.trim()) {
+      workspaceDir = resolveWorkspaceDir(workspace);
+    } else if (process.env.DRAFTDROP_WORKSPACE?.trim()) {
+      workspaceDir = resolveWorkspaceDir(process.env.DRAFTDROP_WORKSPACE);
+    } else {
+      try {
+        const cfg = await loadProjectConfig(dir);
+        if (cfg?.config.workspace) {
+          workspaceDir = path.resolve(cfg.configDir, cfg.config.workspace);
+        }
+      } catch {
+        // Ignore broken .draftdrop.json during read-only scan; env_doctor surfaces config errors
+      }
+    }
+    const res = await scanDirectory(dir, {
+      maxDepth,
+      workspaceDir,
+    });
+    return jsonResult(res);
+  },
+);
 
 server.tool(
   "inbox_scan",
@@ -81,7 +133,7 @@ server.tool(
   "inbox_archive",
   "Archive processed inbox originals and derived crops into archive/<projectSlug>/<YYYY-MM-DD>/ and record mapping in manifest.json (idempotent; never writes secrets).",
   {
-    projectSlug: z.string().describe("Target DraftDrop project slug"),
+    projectSlug: z.string().min(1).describe("Target DraftDrop project slug"),
     originalPaths: z.array(z.string()).min(1).describe("Original image paths to archive"),
     derivedPaths: z.array(z.string()).optional().describe("Derived cropped/processed image paths"),
     itemIds: z.array(z.string()).optional().describe("Uploaded DraftDrop item IDs"),
@@ -108,6 +160,19 @@ server.tool(
   },
   async ({ baseUrl }) => {
     const res = await getClient(baseUrl).listProjects();
+    return jsonResult(res);
+  },
+);
+
+server.tool(
+  "project_get",
+  "Fetch a DraftDrop project's metadata, existing items (with IDs, stages, titles, tags, hashes), evolution/reference relations, and comments so the Agent can avoid duplicates and link new uploads accurately.",
+  {
+    projectSlug: z.string().min(1).describe("Target DraftDrop project slug"),
+    baseUrl: z.string().optional(),
+  },
+  async ({ projectSlug, baseUrl }) => {
+    const res = await getClient(baseUrl).bootstrapProject(projectSlug);
     return jsonResult(res);
   },
 );

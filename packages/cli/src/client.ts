@@ -1,4 +1,9 @@
+import path from "node:path";
 import { prepareForUpload } from "./image.js";
+import { loadProjectConfig, type ProjectConfig } from "./inbox.js";
+
+export const CLI_VERSION = "0.2.0";
+export const DEFAULT_BASE_URL = "https://draftdrop.nanoo.app";
 
 export type Stage = "reference" | "sketch" | "draft" | "revision" | "final";
 export type RelationType = "evolved_from" | "inspired_by";
@@ -10,11 +15,14 @@ export interface ClientConfig {
 
 export class DraftDropClient {
   readonly baseUrl: string;
+  readonly hasApiKey: boolean;
   private readonly apiKey: string;
 
   constructor(cfg: ClientConfig = {}) {
-    this.baseUrl = (cfg.baseUrl || process.env.DRAFTDROP_URL || "https://draftdrop.nanoo.app").replace(/\/+$/, "");
+    const rawUrl = cfg.baseUrl?.trim() || process.env.DRAFTDROP_URL?.trim() || DEFAULT_BASE_URL;
+    this.baseUrl = rawUrl.replace(/\/+$/, "");
     this.apiKey = (cfg.apiKey || process.env.DRAFTDROP_API_KEY || "").trim();
+    this.hasApiKey = this.apiKey.length > 0;
   }
 
   private assertKey() {
@@ -175,4 +183,195 @@ export class DraftDropClient {
       payload,
     );
   }
+
+  async checkHealth(timeoutMs = 5000): Promise<{
+    reachable: boolean;
+    status?: number;
+    service?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/health`, {
+        method: "GET",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await res.text();
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return { reachable: false, status: res.status, error: `HTTP ${res.status}` };
+      }
+      if (parsed?.ok !== true) {
+        return {
+          reachable: false,
+          status: res.status,
+          error: "Unexpected non-DraftDrop /api/health response",
+        };
+      }
+      return {
+        reachable: true,
+        status: res.status,
+        service: typeof parsed.service === "string" ? parsed.service : undefined,
+      };
+    } catch (err) {
+      return {
+        reachable: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  async checkAuth(timeoutMs = 5000): Promise<{
+    authenticated: boolean;
+    kind?: string;
+    keyId?: string | null;
+    scope?: string;
+    projectId?: string | null;
+    error?: string;
+  }> {
+    if (!this.hasApiKey) {
+      return { authenticated: false, error: "DRAFTDROP_API_KEY is not set" };
+    }
+    try {
+      const res = await fetch(`${this.baseUrl}/api/auth/me`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${this.apiKey}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await res.text();
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return { authenticated: false, error: `HTTP ${res.status}` };
+      }
+      if (parsed?.authenticated === true) {
+        return {
+          authenticated: true,
+          kind: typeof parsed.kind === "string" ? parsed.kind : undefined,
+          keyId: typeof parsed.keyId === "string" ? parsed.keyId : null,
+          scope: typeof parsed.scope === "string" ? parsed.scope : undefined,
+          projectId: typeof parsed.projectId === "string" ? parsed.projectId : null,
+        };
+      }
+      return { authenticated: false, error: "API key rejected by server" };
+    } catch (err) {
+      return {
+        authenticated: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+}
+
+export interface DoctorReport {
+  cliVersion: string;
+  nodeVersion: string;
+  cwd: string;
+  baseUrl: string;
+  baseUrlSource: "flag" | "env" | "project-config" | "default";
+  apiKeyPresent: boolean;
+  projectConfig: { path: string; config: ProjectConfig } | null;
+  projectConfigError: string | null;
+  offline: boolean;
+  remoteHealth: { reachable: boolean; status?: number; service?: string; error?: string } | null;
+  auth: {
+    authenticated: boolean;
+    kind?: string;
+    keyId?: string | null;
+    scope?: string;
+    projectId?: string | null;
+    error?: string;
+  } | null;
+  ready: boolean;
+  nextSteps: string[];
+}
+
+export async function runDoctor(opts: {
+  cwd?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  offline?: boolean;
+} = {}): Promise<DoctorReport> {
+  const cwd = path.resolve(opts.cwd || process.cwd());
+  let projectConfig: { path: string; config: ProjectConfig } | null = null;
+  let projectConfigError: string | null = null;
+  try {
+    const loaded = await loadProjectConfig(cwd);
+    if (loaded) {
+      projectConfig = { path: loaded.configPath, config: loaded.config };
+    }
+  } catch (err) {
+    projectConfigError = err instanceof Error ? err.message : String(err);
+  }
+
+  let baseUrlSource: DoctorReport["baseUrlSource"] = "default";
+  let resolvedUrl = DEFAULT_BASE_URL;
+  if (opts.baseUrl?.trim()) {
+    resolvedUrl = opts.baseUrl.trim();
+    baseUrlSource = "flag";
+  } else if (process.env.DRAFTDROP_URL?.trim()) {
+    resolvedUrl = process.env.DRAFTDROP_URL.trim();
+    baseUrlSource = "env";
+  } else if (projectConfig?.config.baseUrl) {
+    resolvedUrl = projectConfig.config.baseUrl;
+    baseUrlSource = "project-config";
+  }
+
+  const client = new DraftDropClient({ baseUrl: resolvedUrl, apiKey: opts.apiKey });
+  const offline = Boolean(opts.offline);
+  let remoteHealth: DoctorReport["remoteHealth"] = null;
+  let auth: DoctorReport["auth"] = null;
+
+  if (!offline) {
+    remoteHealth = await client.checkHealth();
+    if (remoteHealth.reachable) {
+      auth = await client.checkAuth();
+    } else if (!client.hasApiKey) {
+      auth = { authenticated: false, error: "DRAFTDROP_API_KEY is not set" };
+    }
+  }
+
+  const nextSteps: string[] = [];
+  if (projectConfigError) {
+    nextSteps.push(`Fix or remove invalid .draftdrop.json: ${projectConfigError}`);
+  }
+  if (!client.hasApiKey) {
+    nextSteps.push(
+      "Set DRAFTDROP_API_KEY in your shell environment (or secret manager); never store keys in .draftdrop.json.",
+    );
+  }
+  if (!offline && remoteHealth && !remoteHealth.reachable) {
+    nextSteps.push(`Verify DRAFTDROP_URL (${client.baseUrl}) is reachable over HTTPS.`);
+  }
+  if (!offline && remoteHealth?.reachable && client.hasApiKey && auth && !auth.authenticated) {
+    nextSteps.push("DRAFTDROP_API_KEY was rejected by the server; verify the key or issue a new one in the dashboard.");
+  }
+
+  const ready =
+    !projectConfigError &&
+    (offline ? client.hasApiKey : Boolean(remoteHealth?.reachable && auth?.authenticated));
+
+  return {
+    cliVersion: CLI_VERSION,
+    nodeVersion: process.version,
+    cwd,
+    baseUrl: client.baseUrl,
+    baseUrlSource,
+    apiKeyPresent: client.hasApiKey,
+    projectConfig,
+    projectConfigError,
+    offline,
+    remoteHealth,
+    auth,
+    ready,
+    nextSteps,
+  };
 }
