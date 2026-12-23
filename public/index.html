@@ -3,1829 +3,156 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DraftDrop · 设计展示与评审墙</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f3f3f0;
-      --surface: #ffffff;
-      --surface-muted: #ebebe7;
-      --surface-glass: rgba(243, 243, 240, 0.88);
-      --border: #e2e2dc;
-      --border-strong: #cfcfc8;
-      --text: #16181c;
-      --text-secondary: #5a606a;
-      --text-muted: #8a9099;
-      --accent: #c42b2b;
-      --accent-soft: rgba(196, 43, 43, 0.1);
-      --star: #d9820b;
-      --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
-      --card-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.09);
-      --radius: 10px;
-      --radius-sm: 6px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
-      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      --cols: 3;
-    }
-
-    [data-theme="dark"] {
-      --bg: #0f1115;
-      --surface: #181b21;
-      --surface-muted: #22262f;
-      --surface-glass: rgba(15, 17, 21, 0.88);
-      --border: #282d37;
-      --border-strong: #39404f;
-      --text: #eef0f4;
-      --text-secondary: #a2aab8;
-      --text-muted: #6e7685;
-      --accent: #e04848;
-      --accent-soft: rgba(224, 72, 72, 0.16);
-      --star: #f2a93b;
-      --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-      --card-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.55);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      line-height: 1.5;
-    }
-
-    button, input, textarea {
-      font: inherit;
-      color: inherit;
-    }
-
-    button {
-      cursor: pointer;
-      border: 1px solid transparent;
-      background: transparent;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
-    }
-
-    button:focus-visible, input:focus-visible, textarea:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    /* Sticky Top Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--surface-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .topbar-inner {
-      max-width: 1680px;
-      margin: 0 auto;
-      padding: 12px 24px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .topbar-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .brand-mark {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 30px;
-      padding: 0 10px;
-      background: var(--text);
-      color: var(--bg);
-      font-weight: 800;
-      font-size: 13px;
-      letter-spacing: 0.12em;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      font-size: 16px;
-      font-weight: 700;
-      margin: 0;
-      letter-spacing: 0.02em;
-    }
-
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-left: 4px;
-      font-weight: 400;
-    }
-
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .search-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .search-wrap svg {
-      position: absolute;
-      left: 10px;
-      width: 14px;
-      height: 14px;
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-
-    .search-input {
-      width: 240px;
-      height: 32px;
-      padding: 0 28px 0 30px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 13px;
-      transition: border-color 0.15s ease, width 0.2s ease;
-    }
-
-    .search-input:focus {
-      border-color: var(--border-strong);
-      width: 280px;
-      outline: none;
-    }
-
-    .search-clear {
-      position: absolute;
-      right: 4px;
-      width: 22px;
-      height: 22px;
-      border-radius: 4px;
-      color: var(--text-muted);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-    }
-
-    .search-clear.visible { display: inline-flex; }
-    .search-clear:hover { color: var(--text); background: var(--surface-muted); }
-
-    .seg-group {
-      display: inline-flex;
-      background: var(--surface-muted);
-      padding: 2px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-    }
-
-    .seg-btn {
-      height: 26px;
-      padding: 0 9px;
-      font-size: 12px;
-      color: var(--text-secondary);
-      border-radius: 4px;
-    }
-
-    .seg-btn.active {
-      background: var(--surface);
-      color: var(--text);
-      font-weight: 600;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
-
-    .icon-btn {
-      height: 32px;
-      padding: 0 11px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 12px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--text);
-    }
-
-    .icon-btn:hover {
-      border-color: var(--border-strong);
-      background: var(--surface-muted);
-    }
-
-    .icon-btn.primary {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
-
-    .icon-btn.primary:hover {
-      opacity: 0.88;
-    }
-
-    /* Filter Pills */
-    .filters {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
-
-    .filters::-webkit-scrollbar { display: none; }
-
-    .pill {
-      flex-shrink: 0;
-      height: 28px;
-      padding: 0 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      background: transparent;
-      border: 1px solid var(--border);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .pill:hover {
-      color: var(--text);
-      border-color: var(--border-strong);
-      background: var(--surface);
-    }
-
-    .pill.active {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
-
-    .pill.star-pill.active {
-      background: var(--star);
-      border-color: var(--star);
-      color: #fff;
-    }
-
-    .pill .count {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      opacity: 0.72;
-    }
-
-    /* Main Gallery */
-    .main {
-      max-width: 1680px;
-      margin: 0 auto;
-      padding: 20px 24px 64px;
-    }
-
-    .status-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      font-size: 12px;
-      color: var(--text-muted);
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .kbd-hints {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .kbd {
-      display: inline-block;
-      padding: 1px 5px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text-secondary);
-      margin-right: 3px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    @media (max-width: 1200px) {
-      .grid { grid-template-columns: repeat(min(var(--cols), 3), minmax(0, 1fr)); }
-    }
-    @media (max-width: 820px) {
-      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-      .topbar-inner { padding: 10px 14px; }
-      .main { padding: 14px 14px 48px; }
-      .search-input { width: 170px; }
-    }
-    @media (max-width: 520px) {
-      .grid { grid-template-columns: 1fr; }
-    }
-
-    /* Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: var(--card-shadow);
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--card-shadow-hover);
-      border-color: var(--border-strong);
-    }
-
-    .card-media {
-      position: relative;
-      aspect-ratio: 4 / 3;
-      background: #ffffff;
-      padding: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: zoom-in;
-      overflow: hidden;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .card-media.dark-plate {
-      background: #101318;
-    }
-
-    .card-media img {
-      max-width: 100%;
-      max-height: 100%;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      display: block;
-      transition: transform 0.25s ease, filter 0.2s ease;
-      user-select: none;
-    }
-
-    .card:hover .card-media img {
-      transform: scale(1.03);
-    }
-
-    .grid.is-grayscale .card-media img {
-      filter: grayscale(100%) contrast(1.08);
-    }
-
-    .card-overlay-top {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-
-    .cat-tag {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: rgba(20, 22, 26, 0.78);
-      color: #fff;
-      letter-spacing: 0.04em;
-      backdrop-filter: blur(4px);
-    }
-
-    .card-actions {
-      display: flex;
-      gap: 6px;
-      pointer-events: auto;
-    }
-
-    .card-action-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid rgba(0, 0, 0, 0.1);
-      color: #444;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      opacity: 0;
-      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
-    }
-
-    .card:hover .card-action-btn,
-    .card-action-btn.starred,
-    .card-action-btn:focus-visible {
-      opacity: 1;
-    }
-
-    .card-action-btn:hover {
-      background: #ffffff;
-      color: #111;
-    }
-
-    .card-action-btn.starred {
-      color: var(--star);
-      background: #fff9ee;
-      border-color: rgba(217, 130, 11, 0.35);
-    }
-
-    .card-body {
-      padding: 12px 14px 13px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .card-title {
-      font-size: 14px;
-      font-weight: 650;
-      margin: 0;
-      color: var(--text);
-      line-height: 1.35;
-    }
-
-    .card-dim {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--text-muted);
-      flex-shrink: 0;
-    }
-
-    .card-desc {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin: 0;
-      line-height: 1.5;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .card-meta-row {
-      margin-top: auto;
-      padding-top: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .kw-list {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-
-    .kw {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--surface-muted);
-      color: var(--text-secondary);
-    }
-
-    .note-indicator {
-      font-size: 11px;
-      color: var(--accent);
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-    }
-
-    .card-badges {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .badge-chip {
-      font-size: 11px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-
-    .badge-chip.desc-chip {
-      background: rgba(37, 99, 235, 0.11);
-      color: #2563eb;
-    }
-
-    [data-theme="dark"] .badge-chip.desc-chip {
-      background: rgba(96, 165, 250, 0.16);
-      color: #93c5fd;
-    }
-
-    .cat-tag.cat-sketch {
-      background: rgba(196, 43, 43, 0.88);
-    }
-
-    .cat-tag.cat-concept {
-      background: rgba(29, 78, 216, 0.86);
-    }
-
-    .empty-state {
-      grid-column: 1 / -1;
-      text-align: center;
-      padding: 72px 20px;
-      color: var(--text-muted);
-      background: var(--surface);
-      border: 1px dashed var(--border-strong);
-      border-radius: var(--radius);
-    }
-
-    /* Fullscreen Lightbox Dialog */
-    dialog.lightbox {
-      width: 100vw;
-      height: 100vh;
-      max-width: 100vw;
-      max-height: 100vh;
-      margin: 0;
-      padding: 0;
-      border: none;
-      background: #0c0e12;
-      color: #f0f2f6;
-      overflow: hidden;
-    }
-
-    dialog.lightbox[open] {
-      display: flex;
-      flex-direction: column;
-    }
-
-    dialog.lightbox:modal {
-      overscroll-behavior: contain;
-    }
-
-    dialog.lightbox::backdrop {
-      background: rgba(8, 10, 14, 0.92);
-      backdrop-filter: blur(8px);
-      overflow: hidden;
-      overscroll-behavior: contain;
-    }
-
-    .lb-top {
-      min-height: 52px;
-      padding: 8px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 12px;
-      flex-wrap: wrap;
-      background: rgba(16, 19, 25, 0.94);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      flex-shrink: 0;
-      z-index: 10;
-    }
-
-    .lb-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .lb-index {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: #8f98a8;
-      flex-shrink: 0;
-    }
-
-    .lb-title {
-      font-size: 14px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .lb-size {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: #7c8494;
-      flex-shrink: 0;
-    }
-
-    .lb-tools {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .lb-btn {
-      height: 30px;
-      padding: 0 9px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #e6e9f0;
-      font-size: 12px;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-    }
-
-    .lb-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.28);
-    }
-
-    .lb-btn.active {
-      background: #e04848;
-      border-color: #e04848;
-      color: #fff;
-    }
-
-    .lb-btn.starred {
-      background: rgba(242, 169, 59, 0.22);
-      border-color: #f2a93b;
-      color: #f8c468;
-    }
-
-    .lb-sep {
-      width: 1px;
-      height: 18px;
-      background: rgba(255, 255, 255, 0.12);
-      margin: 0 2px;
-      flex-shrink: 0;
-    }
-
-    /* Lightbox Workspace (Stage + Review Sidebar) */
-    .lb-body {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* Lightbox Stage */
-    .lb-stage {
-      position: relative;
-      flex: 1;
-      min-width: 0;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      user-select: none;
-      touch-action: none;
-      transition: background 0.2s ease;
-    }
-
-    .lb-stage[data-bg="white"] { background: #ffffff; }
-    .lb-stage[data-bg="gray"] { background: #d4d6da; }
-    .lb-stage[data-bg="dark"] { background: #101318; }
-    .lb-stage[data-bg="grid"] {
-      background-color: #f8f8f6;
-      background-image:
-        linear-gradient(to right, rgba(0, 0, 0, 0.07) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(0, 0, 0, 0.07) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-
-    .lb-stage.pin-mode .lb-canvas-box {
-      cursor: crosshair;
-    }
-
-    .lb-pin-banner {
-      position: absolute;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 16;
-      background: rgba(196, 43, 43, 0.94);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 6px 14px;
-      border-radius: 999px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-      display: none;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
-
-    .lb-stage.pin-mode .lb-pin-banner {
-      display: inline-flex;
-    }
-
-    .lb-pin-banner button {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
-      border-radius: 999px;
-      padding: 1px 8px;
-      font-size: 11px;
-    }
-
-    .lb-pin-banner button:hover {
-      background: rgba(255, 255, 255, 0.34);
-    }
-
-    .lb-img-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      max-width: calc(100% - 116px);
-      max-height: calc(100% - 36px);
-      transform-origin: center center;
-      will-change: transform;
-      cursor: zoom-in;
-    }
-
-    .lb-img-wrap.zoomed { cursor: grab; }
-    .lb-img-wrap.dragging { cursor: grabbing; }
-
-    .lb-canvas-box {
-      position: relative;
-      display: inline-block;
-      line-height: 0;
-      max-width: 100%;
-      max-height: 100%;
-    }
-
-    .lb-img {
-      max-width: 100%;
-      max-height: calc(100vh - 156px);
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      display: block;
-      pointer-events: none;
-      border-radius: 3px;
-      transition: filter 0.2s ease;
-    }
-
-    .lb-img.grayscale {
-      filter: grayscale(100%) contrast(1.08);
-    }
-
-    /* Spatial Comment Pins Layer */
-    .lb-pin-layer {
-      position: absolute;
-      inset: 0;
-      z-index: 6;
-      pointer-events: none;
-    }
-
-    .lb-pin-layer.hidden {
-      display: none;
-    }
-
-    .pin-dot {
-      position: absolute;
-      width: 26px;
-      height: 26px;
-      border-radius: 50% 50% 50% 4px;
-      background: #e04848;
-      color: #fff;
-      border: 2px solid #fff;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
-      transform: translate(-50%, -88%) rotate(-45deg) scale(calc(1 / var(--lb-zoom, 1)));
-      transform-origin: 50% 88%;
-      pointer-events: auto;
-      cursor: pointer;
-      transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-      z-index: 1;
-    }
-
-    .pin-dot > span {
-      transform: rotate(45deg);
-      line-height: 1;
-    }
-
-    .pin-dot.tag-praise { background: #16a34a; }
-    .pin-dot.tag-fix { background: #dc2626; }
-    .pin-dot.tag-idea { background: #2563eb; }
-    .pin-dot.tag-question { background: #d97706; }
-
-    .pin-dot.resolved {
-      opacity: 0.45;
-      background: #525a69;
-    }
-
-    .pin-dot:hover,
-    .pin-dot.active {
-      z-index: 5;
-      box-shadow: 0 0 0 4px rgba(224, 72, 72, 0.35), 0 6px 16px rgba(0, 0, 0, 0.45);
-    }
-
-    .pin-dot.draft {
-      background: #f59e0b;
-      z-index: 6;
-      animation: pinPulse 1.1s ease-in-out infinite;
-    }
-
-    @keyframes pinPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4); }
-      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 4px 12px rgba(0, 0, 0, 0.4); }
-    }
-
-    .pin-tooltip {
-      position: absolute;
-      bottom: calc(100% + 10px);
-      left: 50%;
-      transform: translateX(-50%) rotate(45deg);
-      background: rgba(16, 19, 25, 0.95);
-      color: #f3f4f6;
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 400;
-      line-height: 1.4;
-      padding: 6px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      white-space: pre-wrap;
-      width: max-content;
-      max-width: 220px;
-      pointer-events: none;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.12s ease;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      text-align: left;
-    }
-
-    .pin-dot:hover .pin-tooltip,
-    .pin-dot:focus-visible .pin-tooltip {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    /* Floating Pin Comment Composer */
-    .pin-composer {
-      position: absolute;
-      z-index: 25;
-      width: 304px;
-      background: #171b22;
-      color: #eef0f4;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px;
-      padding: 12px;
-      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.55);
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      user-select: text;
-    }
-
-    .pin-composer.open {
-      display: flex;
-    }
-
-    .pin-composer-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
-      color: #f3f4f6;
-    }
-
-    .pin-composer-coord {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: #9ca3af;
-      font-weight: 400;
-    }
-
-    .pin-tag-row {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-
-    .pin-tag-chip {
-      height: 24px;
-      padding: 0 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.05);
-      color: #cbd5e1;
-    }
-
-    .pin-tag-chip.active {
-      background: #e04848;
-      border-color: #e04848;
-      color: #fff;
-    }
-
-    .pin-tag-chip[data-tag="praise"].active { background: #16a34a; border-color: #16a34a; }
-    .pin-tag-chip[data-tag="fix"].active { background: #dc2626; border-color: #dc2626; }
-    .pin-tag-chip[data-tag="idea"].active { background: #2563eb; border-color: #2563eb; }
-    .pin-tag-chip[data-tag="question"].active { background: #d97706; border-color: #d97706; }
-
-    .pin-composer textarea {
-      width: 100%;
-      min-height: 68px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
-      color: #fff;
-      font-size: 12px;
-      line-height: 1.5;
-      resize: vertical;
-    }
-
-    .pin-composer-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .pin-composer-hint {
-      font-size: 11px;
-      color: #7c8596;
-    }
-
-    /* Right Review & Design Description Panel */
-    .lb-panel {
-      width: clamp(300px, 31vw, 376px);
-      flex-shrink: 0;
-      background: #14171e;
-      border-left: 1px solid rgba(255, 255, 255, 0.09);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      color: #e6e9f0;
-      z-index: 12;
-    }
-
-    .lb-panel.collapsed {
-      display: none;
-    }
-
-    .lb-panel-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .lb-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .lb-sec-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .lb-sec-title {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: #f3f4f6;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      margin: 0;
-    }
-
-    .lb-sec-sub {
-      font-size: 11px;
-      color: #7e8796;
-      font-weight: 400;
-    }
-
-    .lb-mini-btn {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 5px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05);
-      color: #cbd5e1;
-    }
-
-    .lb-mini-btn:hover {
-      background: rgba(255, 255, 255, 0.13);
-      color: #fff;
-    }
-
-    .lb-mini-btn.accent {
-      background: rgba(224, 72, 72, 0.2);
-      border-color: rgba(224, 72, 72, 0.55);
-      color: #fca5a5;
-    }
-
-    .lb-mini-btn.accent.active,
-    .lb-mini-btn.accent:hover {
-      background: #e04848;
-      border-color: #e04848;
-      color: #fff;
-    }
-
-    .lb-auto-summary {
-      font-size: 12px;
-      color: #9aa3b2;
-      background: rgba(255, 255, 255, 0.035);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 7px;
-      padding: 8px 10px;
-      line-height: 1.5;
-    }
-
-    .lb-desc-textarea {
-      width: 100%;
-      min-height: 86px;
-      padding: 9px 11px;
-      border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.05);
-      color: #f3f4f6;
-      font-size: 12.5px;
-      line-height: 1.55;
-      resize: vertical;
-    }
-
-    .lb-desc-textarea:focus {
-      border-color: #e04848;
-      outline: none;
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .lb-desc-textarea::placeholder {
-      color: #6b7280;
-    }
-
-    .review-filter-bar {
-      display: flex;
-      gap: 4px;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 2px;
-      border-radius: 6px;
-    }
-
-    .review-filter-btn {
-      flex: 1;
-      height: 24px;
-      font-size: 11px;
-      color: #9ca3af;
-      border-radius: 4px;
-    }
-
-    .review-filter-btn.active {
-      background: rgba(255, 255, 255, 0.14);
-      color: #fff;
-      font-weight: 600;
-    }
-
-    .comment-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .comment-empty {
-      font-size: 12px;
-      color: #7c8494;
-      text-align: center;
-      padding: 18px 10px;
-      border: 1px dashed rgba(255, 255, 255, 0.12);
-      border-radius: 8px;
-      line-height: 1.6;
-    }
-
-    .comment-card {
-      background: rgba(255, 255, 255, 0.045);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 8px;
-      padding: 9px 11px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .comment-card:hover {
-      border-color: rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.075);
-    }
-
-    .comment-card.active {
-      border-color: #e04848;
-      background: rgba(224, 72, 72, 0.12);
-    }
-
-    .comment-card.resolved {
-      opacity: 0.62;
-    }
-
-    .comment-card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .comment-left-meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .comment-pin-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 22px;
-      height: 20px;
-      padding: 0 5px;
-      border-radius: 999px;
-      background: #e04848;
-      color: #fff;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    .comment-pin-badge.general {
-      background: rgba(255, 255, 255, 0.14);
-      color: #d1d5db;
-      font-family: var(--font-sans);
-      font-weight: 500;
-    }
-
-    .comment-pin-badge.tag-praise { background: #16a34a; }
-    .comment-pin-badge.tag-fix { background: #dc2626; }
-    .comment-pin-badge.tag-idea { background: #2563eb; }
-    .comment-pin-badge.tag-question { background: #d97706; }
-
-    .comment-author {
-      font-size: 12px;
-      font-weight: 600;
-      color: #f3f4f6;
-    }
-
-    .comment-tag-pill {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.09);
-      color: #cbd5e1;
-    }
-
-    .comment-time {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: #7c8494;
-    }
-
-    .comment-text {
-      font-size: 12.5px;
-      color: #e2e8f0;
-      line-height: 1.55;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin: 0;
-    }
-
-    .comment-card.resolved .comment-text {
-      text-decoration: line-through;
-      color: #9ca3af;
-    }
-
-    .comment-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 2px;
-    }
-
-    .comment-coord {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: #7c8494;
-    }
-
-    .comment-ops {
-      display: inline-flex;
-      gap: 4px;
-    }
-
-    .comment-op-btn {
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      color: #9ca3af;
-    }
-
-    .comment-op-btn:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-
-    .comment-op-btn.del:hover {
-      background: rgba(220, 38, 38, 0.25);
-      color: #fca5a5;
-    }
-
-    /* Panel Bottom General Comment Form */
-    .lb-panel-composer {
-      border-top: 1px solid rgba(255, 255, 255, 0.09);
-      padding: 12px 14px;
-      background: #101319;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .composer-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .composer-author {
-      width: 92px;
-      height: 26px;
-      padding: 0 8px;
-      border-radius: 5px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #f3f4f6;
-      font-size: 11.5px;
-    }
-
-    .composer-textarea {
-      width: 100%;
-      min-height: 58px;
-      padding: 8px 10px;
-      border-radius: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      color: #fff;
-      font-size: 12.5px;
-      line-height: 1.5;
-      resize: vertical;
-    }
-
-    .composer-textarea:focus {
-      border-color: #e04848;
-      outline: none;
-    }
-
-    .composer-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .lb-submit-btn {
-      height: 30px;
-      padding: 0 12px;
-      border-radius: 6px;
-      background: #e04848;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .lb-submit-btn:hover {
-      background: #c42b2b;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    @media (max-width: 1120px) {
-      .lb-btn { padding: 0 7px; font-size: 11.5px; }
-      .lb-tools { gap: 4px; }
-    }
-
-    @media (max-width: 780px) {
-      .lb-body {
-        flex-direction: column;
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const s = localStorage.getItem("dd_color_scheme");
+      if (s === "light" || s === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = s;
       }
-      .lb-panel {
-        width: 100%;
-        height: 46vh;
-        border-left: none;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      .lb-img {
-        max-height: calc(50vh - 80px);
-      }
-    }
-
-    /* Architectural Guide Overlay */
-    .lb-guide {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      display: none;
-      z-index: 4;
-    }
-
-    .lb-guide.visible { display: block; }
-
-    .lb-guide svg {
-      width: 100%;
-      height: 100%;
-    }
-
-    .lb-nav {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 44px;
-      height: 64px;
-      border-radius: 10px;
-      background: rgba(16, 19, 25, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #fff;
-      font-size: 22px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 8;
-      backdrop-filter: blur(6px);
-    }
-
-    .lb-nav:hover {
-      background: rgba(16, 19, 25, 0.94);
-      border-color: rgba(255, 255, 255, 0.35);
-    }
-
-    .lb-nav.prev { left: 16px; }
-    .lb-nav.next { right: 16px; }
-
-    /* Lightbox Bottom Bar + Filmstrip */
-    .lb-bottom {
-      background: rgba(16, 19, 25, 0.96);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 10px 16px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      flex-shrink: 0;
-      z-index: 10;
-    }
-
-    .lb-meta-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .lb-takeaway {
-      font-size: 13px;
-      color: #cfd5df;
-      flex: 1;
-      min-width: 240px;
-    }
-
-    .lb-takeaway strong {
-      color: #fff;
-      font-weight: 600;
-      margin-right: 6px;
-    }
-
-    .lb-note-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1;
-      max-width: 520px;
-      min-width: 240px;
-    }
-
-    .lb-note-input {
-      flex: 1;
-      height: 32px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
-      color: #fff;
-      font-size: 12px;
-    }
-
-    .lb-note-input::placeholder { color: #7e8796; }
-
-    .lb-filmstrip {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 2px 0;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-    }
-
-    .film-thumb {
-      width: 58px;
-      height: 42px;
-      flex-shrink: 0;
-      border-radius: 5px;
-      background: #ffffff;
-      border: 2px solid transparent;
-      padding: 3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0.58;
-      position: relative;
-      transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-    }
-
-    .film-thumb:hover { opacity: 0.9; }
-    .film-thumb.active {
-      opacity: 1;
-      border-color: #e04848;
-      transform: translateY(-1px);
-    }
-
-    .film-thumb img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-
-    .film-star-dot {
-      position: absolute;
-      top: 2px;
-      right: 2px;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #f2a93b;
-    }
-
-    /* Slide-over Sketch & Brief Drawer */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.35);
-      z-index: 60;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-
-    .drawer-backdrop.open {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .drawer {
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: min(440px, 94vw);
-      background: var(--surface);
-      border-left: 1px solid var(--border);
-      z-index: 70;
-      transform: translateX(100%);
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-      display: flex;
-      flex-direction: column;
-      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.18);
-    }
-
-    .drawer.open { transform: translateX(0); }
-
-    .drawer-header {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .drawer-tabs {
-      display: flex;
-      gap: 4px;
-      background: var(--surface-muted);
-      padding: 3px;
-      border-radius: 7px;
-    }
-
-    .drawer-tab {
-      padding: 5px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      border-radius: 5px;
-      color: var(--text-secondary);
-    }
-
-    .drawer-tab.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-    }
-
-    .drawer-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px 18px 24px;
-      font-size: 13px;
-    }
-
-    .brief-block {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
-
-    .brief-block h4 {
-      margin: 0 0 8px;
-      font-size: 13px;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .brief-block ul {
-      margin: 0;
-      padding-left: 18px;
-      color: var(--text-secondary);
-    }
-
-    .brief-block li { margin-bottom: 5px; }
-
-    .route-card {
-      border-left: 3px solid var(--accent);
-      padding: 8px 12px;
-      background: var(--bg);
-      border-radius: 0 6px 6px 0;
-      margin-bottom: 8px;
-    }
-
-    .route-card strong {
-      display: block;
-      font-size: 13px;
-      margin-bottom: 3px;
-    }
-
-    .route-card p {
-      margin: 0;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .sketch-area {
-      width: 100%;
-      min-height: 180px;
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      font-size: 13px;
-      line-height: 1.6;
-      resize: vertical;
-      margin-bottom: 14px;
-    }
-
-    .saved-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .saved-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      cursor: pointer;
-    }
-
-    .saved-item:hover { border-color: var(--border-strong); }
-
-    .saved-item img {
-      width: 48px;
-      height: 36px;
-      object-fit: contain;
-      background: #fff;
-      border-radius: 4px;
-      padding: 2px;
-      flex-shrink: 0;
-    }
-
-    .saved-item-text {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .saved-item-title {
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .saved-item-note {
-      font-size: 11px;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .drawer-footer {
-      padding: 12px 18px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 22px;
-      left: 50%;
-      transform: translateX(-50%) translateY(16px);
-      background: #16181c;
-      color: #fff;
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 500;
-      opacity: 0;
-      pointer-events: none;
-      z-index: 100;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-  </style>
+    } catch (_) {}
+  </script>
+  <title>DraftDrop · 设计稿投递与演进评审</title>
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/wall.css" />
+  <link rel="stylesheet" href="/css/lightbox.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-row">
-        <div class="brand">
-          <span id="brandMark" class="brand-mark">DraftDrop</span>
-          <h1 class="brand-title"><span id="brandTitle">设计展示与评审墙</span><span id="brandSub" class="brand-sub"></span></h1>
+  <!-- View 1: Home / Author Dashboard -->
+  <div id="viewHome" hidden></div>
+
+  <!-- View 2: Project PIN Gate / Access Request / Expired -->
+  <div id="viewGate" class="center-shell" hidden></div>
+
+  <!-- View 3: Project Evolution Wall -->
+  <div id="viewProject" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-row">
+          <div class="brand">
+            <a id="brandHomeLink" href="/" class="brand-mark" title="返回工作台">DraftDrop</a>
+            <h1 class="brand-title">
+              <span id="brandTitle">设计展示墙</span>
+              <span id="brandSub" class="brand-sub"></span>
+            </h1>
+          </div>
+          <div class="controls">
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="searchInput" class="search-input" type="search" placeholder="搜索标题 / 标签 / 说明 / 评论…" aria-label="搜索稿件" />
+              <button id="searchClear" class="search-clear" type="button" title="清空搜索">×</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="网格密度">
+              <button class="seg-btn" data-cols="4" type="button">4列</button>
+              <button class="seg-btn active" data-cols="3" type="button">3列</button>
+              <button class="seg-btn" data-cols="2" type="button">2列</button>
+            </div>
+            <button id="wallGrayBtn" class="icon-btn" type="button" title="整墙黑白结构检视">黑白</button>
+            <button id="themeBtn" class="icon-btn" type="button" title="切换浅色/深色画布">深色</button>
+            <button id="drawerBtn" class="icon-btn" type="button">需求 &amp; 导出</button>
+            <button id="uploadBtn" class="icon-btn accent" type="button" hidden>+ 上传稿件</button>
+            <button id="shareSectionBtn" class="icon-btn" type="button" hidden>复制板块分享</button>
+            <button id="projSettingsBtn" class="icon-btn" type="button" hidden>项目设置</button>
+            <button id="authorModeBtn" class="icon-btn" type="button" title="作者认证 (Shift+A)">🔑 作者</button>
+          </div>
         </div>
+
+        <div class="nav-filter-row">
+          <nav id="sectionNav" class="filters" aria-label="项目板块导航"></nav>
+          <div class="controls">
+            <select id="sortSelect" class="inline-select" aria-label="排序方式">
+              <option value="custom">自定义排序</option>
+              <option value="rating">评分从高到低</option>
+              <option value="newest">最新上传</option>
+              <option value="stage">阶段进度优先</option>
+              <option value="starred">收藏优先</option>
+            </select>
+            <select id="ratingFilter" class="inline-select" aria-label="最低评分筛选">
+              <option value="0">全部评分</option>
+              <option value="4">≥ 4★ 候选</option>
+              <option value="3">≥ 3★</option>
+              <option value="1">已打分</option>
+            </select>
+            <button id="starOnlyBtn" class="pill star-pill" type="button">★ 精选</button>
+            <button id="showHiddenBtn" class="pill" type="button" hidden>👁 显示隐藏</button>
+            <button id="batchToggleBtn" class="pill" type="button" hidden>☑ 批量整理</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="projectWarnBanner" class="warn-banner" hidden></div>
+
+    <main class="main">
+      <div id="batchBar" class="batch-bar" hidden>
+        <span id="batchCountText">已选 0 项</span>
         <div class="controls">
-          <div class="search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="searchInput" class="search-input" type="search" placeholder="搜索标题 / 标签 / 评论关键词…" aria-label="搜索稿件" />
-            <button id="searchClear" class="search-clear" type="button" title="清空搜索">×</button>
-          </div>
-          <div class="seg-group" role="group" aria-label="网格密度">
-            <button class="seg-btn" data-cols="4" type="button" title="紧凑 4 列">4列</button>
-            <button class="seg-btn active" data-cols="3" type="button" title="标准 3 列">3列</button>
-            <button class="seg-btn" data-cols="2" type="button" title="大图 2 列">2列</button>
-          </div>
-          <button id="wallGrayBtn" class="icon-btn" type="button" title="整墙切换黑白灰度，专注看字形与黑白结构">黑白</button>
-          <button id="themeBtn" class="icon-btn" type="button" title="切换浅色/深色画布">深色画布</button>
-          <button id="drawerBtn" class="icon-btn primary" type="button">需求 &amp; 便签</button>
+          <button id="batchHideBtn" class="icon-btn sm" type="button">批量隐藏</button>
+          <button id="batchUnhideBtn" class="icon-btn sm" type="button">取消隐藏</button>
+          <select id="batchStageSelect" class="inline-select" aria-label="批量修改阶段">
+            <option value="">改阶段…</option>
+            <option value="reference">参考点子</option>
+            <option value="sketch">草稿</option>
+            <option value="draft">初稿</option>
+            <option value="revision">修改</option>
+            <option value="final">完稿</option>
+          </select>
+          <button id="batchTagBtn" class="icon-btn sm" type="button">+ 加标签</button>
+          <button id="batchDeleteBtn" class="icon-btn sm danger" type="button">删除所选</button>
+          <button id="batchCancelBtn" class="icon-btn sm" type="button">完成</button>
         </div>
       </div>
 
-      <nav class="filters" id="filterBar" aria-label="参考分类筛选"></nav>
-    </div>
-  </header>
-
-  <main class="main">
-    <div class="status-strip">
-      <span id="statusCount">正在加载展示墙配置…</span>
-      <div class="kbd-hints">
-        <span>点击稿件看大图 / 写说明 / 图上定位点评</span>
-        <span><span class="kbd">←</span><span class="kbd">→</span>切图</span>
-        <span><span class="kbd">C</span>定位点评</span>
-        <span><span class="kbd">G</span>黑白</span>
-        <span><span class="kbd">R</span>参考线</span>
-        <span><span class="kbd">P</span>说明与点评面板</span>
+      <div class="status-strip">
+        <span id="statusCount">正在加载项目…</span>
+        <div class="kbd-hints">
+          <span><span class="kbd">←</span><span class="kbd">→</span>切图</span>
+          <span><span class="kbd">C</span>定位点评</span>
+          <span><span class="kbd">G</span>黑白</span>
+          <span><span class="kbd">R</span>参考线</span>
+          <span><span class="kbd">1-5</span>打分</span>
+          <span><span class="kbd">F</span>全屏</span>
+        </div>
       </div>
-    </div>
 
-    <section id="gallery" class="grid" aria-label="参考图照片墙"></section>
-  </main>
+      <div id="wallContent"></div>
+    </main>
+  </div>
 
-  <!-- Native Top-Layer Lightbox Dialog -->
+  <!-- Full-page Drop Overlay (Author Mode) -->
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <div class="drop-overlay-box">松开鼠标，投递设计稿到当前项目</div>
+  </div>
+
+  <!-- Lightbox Dialog -->
   <dialog id="lightbox" class="lightbox" closedby="any" aria-labelledby="lbTitle">
     <div class="lb-top">
       <div class="lb-info">
         <span id="lbIndex" class="lb-index">0 / 0</span>
-        <h1 id="lbTitle" class="lb-title" style="margin:0;"></h1>
+        <span id="lbStageBadge" class="stage-tag"></span>
+        <h2 id="lbTitle" class="lb-title"></h2>
         <span id="lbSize" class="lb-size"></span>
       </div>
       <div class="lb-tools">
-        <button id="lbPinModeBtn" class="lb-btn" type="button" title="点击图片任意位置添加定位点评 (C)">📍 定位点评</button>
-        <button id="lbTogglePinsBtn" class="lb-btn active" type="button" title="显示或隐藏图上标点">标点显示</button>
+        <button id="lbCompareBtn" class="lb-btn" type="button" title="与上一演进版本对比">⇄ 对比</button>
+        <button id="lbPinModeBtn" class="lb-btn" type="button" title="点击图片添加定位点评 (C)">📍 定位</button>
+        <button id="lbTogglePinsBtn" class="lb-btn active" type="button">标点</button>
         <div class="lb-sep"></div>
-        <button id="zoomOutBtn" class="lb-btn" type="button" title="缩小 (-)">－</button>
-        <button id="zoomResetBtn" class="lb-btn" type="button" title="重置缩放 (0)">100%</button>
-        <button id="zoomInBtn" class="lb-btn" type="button" title="放大 (+)">＋</button>
+        <button id="zoomOutBtn" class="lb-btn" type="button">－</button>
+        <button id="zoomResetBtn" class="lb-btn" type="button">100%</button>
+        <button id="zoomInBtn" class="lb-btn" type="button">＋</button>
         <div class="lb-sep"></div>
-        <button class="lb-btn bg-opt active" data-bg="white" type="button" title="白底">白底</button>
-        <button class="lb-btn bg-opt" data-bg="gray" type="button" title="浅灰底">灰底</button>
-        <button class="lb-btn bg-opt" data-bg="dark" type="button" title="深黑底">黑底</button>
-        <button class="lb-btn bg-opt" data-bg="grid" type="button" title="网格背景">网格</button>
+        <button class="lb-btn bg-opt active" data-bg="white" type="button">白</button>
+        <button class="lb-btn bg-opt" data-bg="gray" type="button">灰</button>
+        <button class="lb-btn bg-opt" data-bg="dark" type="button">黑</button>
+        <button class="lb-btn bg-opt" data-bg="grid" type="button">网</button>
         <div class="lb-sep"></div>
         <button id="lbGrayBtn" class="lb-btn" type="button" title="黑白结构检视 (G)">黑白</button>
-        <button id="lbGuideBtn" class="lb-btn" type="button" title="几何辅助线与 45° 斜角参考 (R)">辅助线</button>
-        <button id="lbStarBtn" class="lb-btn" type="button" title="收藏此图 (S)">☆ 收藏</button>
-        <button id="lbPanelBtn" class="lb-btn active" type="button" title="展开/收起说明与点评面板 (P)">说明与点评</button>
-        <button id="lbFullBtn" class="lb-btn" type="button" title="浏览器原生全屏 (F)">⤢ 真全屏</button>
+        <button id="lbGuideBtn" class="lb-btn" type="button" title="45°几何参考线 (R)">参考线</button>
+        <button id="lbStarBtn" class="lb-btn" type="button" title="收藏 (S)">☆</button>
+        <button id="lbPanelBtn" class="lb-btn active" type="button" title="信息与点评面板 (P)">面板</button>
+        <button id="lbFullBtn" class="lb-btn" type="button" title="全屏 (F)">⤢</button>
         <button id="lbCloseBtn" class="lb-btn" type="button" title="关闭 (Esc)">✕</button>
       </div>
     </div>
@@ -1833,10 +160,11 @@
     <div class="lb-body">
       <div id="lbStage" class="lb-stage" data-bg="white">
         <div class="lb-pin-banner" role="status">
-          <span>📍 定位点评模式：点击图片任意位置放置标点（也可按住 Shift 直接点击）</span>
+          <span>📍 定位点评模式：点击图片任意位置放置标点（或按住 Shift 点击）</span>
           <button id="exitPinModeBtn" type="button">退出 (Esc)</button>
         </div>
         <button id="lbPrev" class="lb-nav prev" type="button" aria-label="上一张">‹</button>
+
         <div id="lbImgWrap" class="lb-img-wrap">
           <div id="lbCanvasBox" class="lb-canvas-box">
             <img id="lbImg" class="lb-img" alt="" />
@@ -1856,53 +184,74 @@
             <div id="lbPinLayer" class="lb-pin-layer" aria-label="图上定位点评标点"></div>
           </div>
         </div>
+
+        <div id="lbCompareWrap" class="lb-compare-wrap" hidden></div>
         <button id="lbNext" class="lb-nav next" type="button" aria-label="下一张">›</button>
 
-        <!-- Floating Spatial Pin Comment Composer -->
         <form id="pinComposer" class="pin-composer" novalidate>
           <div class="pin-composer-head">
             <span>📍 添加图上定位点评</span>
             <span id="pinComposerCoord" class="pin-composer-coord">X 50%, Y 50%</span>
           </div>
-          <div class="pin-tag-row" id="pinComposerTags" role="group" aria-label="点评类型">
+          <div class="pin-tag-row" id="pinComposerTags">
             <button type="button" class="pin-tag-chip active" data-tag="fix">🔧 待优化</button>
             <button type="button" class="pin-tag-chip" data-tag="praise">👍 亮点</button>
             <button type="button" class="pin-tag-chip" data-tag="idea">💡 建议</button>
             <button type="button" class="pin-tag-chip" data-tag="question">❓ 疑问</button>
           </div>
-          <label for="pinComposerText" class="visually-hidden">图上定位点评内容</label>
-          <textarea id="pinComposerText" placeholder="针对该局部位置写下点评意见…（Enter 发布，Shift+Enter 换行）"></textarea>
+          <label for="pinComposerText" class="visually-hidden">定位点评内容</label>
+          <textarea id="pinComposerText" placeholder="针对该局部位置写下点评…（Enter 发布）"></textarea>
           <div class="pin-composer-actions">
-            <span class="pin-composer-hint">标点可拖拽微调位置</span>
+            <span class="pin-composer-hint">作者可拖拽标点微调</span>
             <div style="display:flex;gap:6px;">
               <button id="pinComposerCancel" type="button" class="lb-mini-btn">取消</button>
-              <button type="submit" class="lb-submit-btn">发布定位点评</button>
+              <button type="submit" class="lb-submit-btn">发布</button>
             </div>
           </div>
         </form>
       </div>
 
-      <!-- Right Sidebar: Design Description + Reviews -->
-      <aside id="lbPanel" class="lb-panel" aria-label="设计说明与点评面板">
+      <aside id="lbPanel" class="lb-panel" aria-label="演进、说明与点评面板">
         <div class="lb-panel-scroll">
+          <!-- Author Quick Meta -->
+          <section id="lbAuthorMeta" class="lb-section" hidden></section>
+
+          <!-- Description -->
           <section class="lb-section">
             <div class="lb-sec-head">
-              <h2 class="lb-sec-title">📝 设计说明 <span id="descSavedHint" class="lb-sec-sub">自动保存</span></h2>
-              <button id="fillDefaultDescBtn" class="lb-mini-btn" type="button" title="将下方初始概要填入设计说明框以便修改">填入概要</button>
+              <h3 class="lb-sec-title">📝 设计说明 <span id="descSavedHint" class="lb-sec-sub"></span></h3>
             </div>
-            <div id="lbAutoSummary" class="lb-auto-summary"></div>
-            <label for="lbDesignDesc" class="visually-hidden">设计说明</label>
-            <textarea id="lbDesignDesc" class="lb-desc-textarea" placeholder="添加该稿件的设计说明：创意来源、字形结构巧思、符号寓意、深化方向…"></textarea>
+            <div id="lbDescReadonly" class="lb-desc-box" hidden></div>
+            <textarea id="lbDesignDesc" class="lb-desc-textarea" placeholder="撰写创意来源、字形结构巧思、深化方向…" hidden></textarea>
           </section>
 
+          <!-- Evolution Lineage -->
+          <section id="lbEvoSection" class="lb-section">
+            <div class="lb-sec-head">
+              <h3 class="lb-sec-title">🧬 演进脉络</h3>
+              <button id="lbAddEvoBtn" class="lb-mini-btn" type="button" hidden>+ 关联父稿</button>
+            </div>
+            <div id="lbEvoList" class="evo-chain-list"></div>
+          </section>
+
+          <!-- References (Inspired By) -->
+          <section id="lbRefSection" class="lb-section">
+            <div class="lb-sec-head">
+              <h3 class="lb-sec-title">💡 关联参考点子</h3>
+              <button id="lbAddRefBtn" class="lb-mini-btn" type="button" hidden>+ 关联参考</button>
+            </div>
+            <div id="lbRefList" class="ref-link-list"></div>
+          </section>
+
+          <!-- Comments -->
           <section class="lb-section" style="flex:1;">
             <div class="lb-sec-head">
-              <h2 class="lb-sec-title">💬 点评记录 <span id="commentCountBadge" class="lb-sec-sub">(0)</span></h2>
+              <h3 class="lb-sec-title">💬 点评 <span id="commentCountBadge" class="lb-sec-sub">(0)</span></h3>
               <button id="panelPinTrigger" class="lb-mini-btn accent" type="button">📍 图上定位</button>
             </div>
-            <div class="review-filter-bar" role="tablist" aria-label="点评筛选">
+            <div class="review-filter-bar">
               <button type="button" class="review-filter-btn active" data-rfilter="all">全部</button>
-              <button type="button" class="review-filter-btn" data-rfilter="pinned">📍 定位点评</button>
+              <button type="button" class="review-filter-btn" data-rfilter="pinned">📍 定位</button>
               <button type="button" class="review-filter-btn" data-rfilter="open">待处理</button>
             </div>
             <div id="commentList" class="comment-list"></div>
@@ -1911,9 +260,9 @@
 
         <form id="panelCommentForm" class="lb-panel-composer" novalidate>
           <div class="composer-row">
-            <label for="reviewerInput" class="visually-hidden">评审人署名</label>
-            <input id="reviewerInput" class="composer-author" type="text" placeholder="署名（可选）" maxlength="16" />
-            <div class="pin-tag-row" id="panelComposerTags" role="group" aria-label="整体点评类型">
+            <label for="reviewerInput" class="visually-hidden">署名</label>
+            <input id="reviewerInput" class="composer-author" type="text" placeholder="署名（可选）" maxlength="20" />
+            <div class="pin-tag-row" id="panelComposerTags">
               <button type="button" class="pin-tag-chip active" data-tag="idea">💡 建议</button>
               <button type="button" class="pin-tag-chip" data-tag="praise">👍 亮点</button>
               <button type="button" class="pin-tag-chip" data-tag="fix">🔧 优化</button>
@@ -1921,1490 +270,151 @@
             </div>
           </div>
           <label for="panelCommentText" class="visually-hidden">发表整体点评</label>
-          <textarea id="panelCommentText" class="composer-textarea" placeholder="写下整体点评… 或点上方「📍 图上定位」在图片具体位置标注（Enter 发布）"></textarea>
+          <textarea id="panelCommentText" class="composer-textarea" placeholder="写下点评…（Enter 发布）"></textarea>
           <div class="composer-footer">
-            <span class="pin-composer-hint">Shift+点图也可快速定位</span>
-            <button type="submit" class="lb-submit-btn">发布整体点评</button>
+            <span class="pin-composer-hint">Shift+点图快速定位</span>
+            <button type="submit" class="lb-submit-btn">发布</button>
           </div>
         </form>
       </aside>
     </div>
 
     <div class="lb-bottom">
-      <div id="lbFilmstrip" class="lb-filmstrip" aria-label="快速切换缩略图"></div>
+      <div id="lbFilmstrip" class="lb-filmstrip" aria-label="缩略图胶片条"></div>
     </div>
   </dialog>
 
-  <!-- Slide-over Drawer: Brief + Sketch Notes -->
+  <!-- Slide-over Drawer: Brief + Notes + Export -->
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
-  <aside id="drawer" class="drawer" aria-label="需求速查与草图便签">
+  <aside id="drawer" class="drawer" aria-label="需求速查与导出">
     <div class="drawer-header">
       <div class="drawer-tabs" role="tablist">
-        <button id="briefTabBtn" class="drawer-tab active" data-tab="brief" type="button" role="tab">项目需求</button>
-        <button class="drawer-tab" data-tab="notes" type="button" role="tab">草图便签 (<span id="savedBadge">0</span>)</button>
+        <button class="drawer-tab active" data-tab="brief" type="button" role="tab">项目需求</button>
+        <button class="drawer-tab" data-tab="notes" type="button" role="tab">便签与汇总 (<span id="savedBadge">0</span>)</button>
       </div>
-      <button id="drawerClose" class="icon-btn" type="button" title="关闭">✕</button>
+      <button id="drawerClose" class="icon-btn" type="button">✕</button>
     </div>
-
     <div id="tabBrief" class="drawer-body"></div>
-
     <div id="tabNotes" class="drawer-body" hidden>
-      <label for="sketchPad" style="display:block;font-weight:600;margin-bottom:6px;">草图构思自由便签（自动本地保存）</label>
-      <textarea id="sketchPad" class="sketch-area" placeholder="边看稿件边记录构思与待办（自动本地保存）…"></textarea>
-
-      <div style="font-weight:600;margin-bottom:8px;">已收藏 / 有说明 / 有点评的稿件（点击直达）</div>
+      <label for="sketchPad" style="display:block;font-weight:600;margin-bottom:6px;">草图构思自由便签（本地自动保存）</label>
+      <textarea id="sketchPad" class="sketch-area" placeholder="边看稿件边记录构思与待办…"></textarea>
+      <div style="font-weight:600;margin-bottom:8px;">已精选 / 有说明 / 有点评的稿件</div>
       <div id="savedList" class="saved-list"></div>
     </div>
-
-    <div class="drawer-footer" style="flex-wrap:wrap;">
-      <button id="importJsonBtn" class="icon-btn" type="button" title="导入同事分享的评审数据包 (.json)">导入 JSON</button>
-      <button id="exportJsonBtn" class="icon-btn" type="button" title="导出全部设计说明与定位点评 (.json)">备份 JSON</button>
-      <input id="importJsonInput" type="file" accept="application/json,.json" hidden />
+    <div class="drawer-footer">
+      <button id="exportJsonBtn" class="icon-btn" type="button">导出 JSON</button>
       <button id="copyNotesBtn" class="icon-btn" type="button">复制 Markdown</button>
-      <button id="exportNotesBtn" class="icon-btn primary" type="button">导出评审笔记 .md</button>
+      <button id="exportNotesBtn" class="icon-btn primary" type="button">导出 .md</button>
     </div>
   </aside>
 
+  <!-- Shared Modal Dialogs -->
+  <dialog id="authorLoginDialog" class="modal" closedby="any" aria-labelledby="authorLoginTitle">
+    <div class="modal-head">
+      <h2 id="authorLoginTitle">作者 / Agent 认证</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <form id="authorLoginForm" class="modal-body" novalidate>
+      <div class="field">
+        <label for="authorKeyInput">输入 API Key（不会存入 localStorage，仅由服务端签发 HttpOnly 会话）</label>
+        <input id="authorKeyInput" class="input" type="password" autocomplete="off" required placeholder="dd_master_... 或 dd_k_..." />
+      </div>
+      <div id="authorLoginError" class="gate-status"></div>
+      <div class="modal-foot" style="padding:0;border:0;">
+        <button type="button" class="icon-btn" data-close-dialog>取消</button>
+        <button type="submit" class="icon-btn primary">解锁作者模式</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="uploadDialog" class="modal wide" closedby="any" aria-labelledby="uploadDialogTitle">
+    <div class="modal-head">
+      <h2 id="uploadDialogTitle">投递设计稿</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <form id="uploadForm" class="modal-body" novalidate>
+      <div id="uploadDropzone" class="upload-dropzone" tabindex="0">
+        点击选择图片、拖拽文件到此处，或直接 <strong>Cmd/Ctrl+V</strong> 粘贴剪贴板截图（支持 PNG / JPG / WebP / SVG）
+        <input id="uploadFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" multiple hidden />
+      </div>
+      <div id="uploadList" class="upload-list"></div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="uploadStage">默认阶段</label>
+          <select id="uploadStage" class="select">
+            <option value="sketch">草稿（手绘/构思）</option>
+            <option value="draft">初稿（深化方案）</option>
+            <option value="revision">修改（迭代优化）</option>
+            <option value="final">完稿（候选交付）</option>
+            <option value="reference">参考点子（灵感库）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="uploadTags">统一标签（逗号分隔，可选）</label>
+          <input id="uploadTags" class="input" type="text" placeholder="如：45°切角, 正负形" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="uploadParent">演进自哪个稿件（可选）</label>
+          <select id="uploadParent" class="select"><option value="">无（独立新稿）</option></select>
+        </div>
+        <div class="field">
+          <label for="uploadRef">关联参考点子（可选）</label>
+          <select id="uploadRef" class="select"><option value="">无</option></select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="uploadRefTags">参考相关性标签（逗号分隔）</label>
+          <input id="uploadRefTags" class="input" type="text" placeholder="如：造型骨架, 色彩情绪" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <label class="check-row"><input id="uploadKeepOrig" type="checkbox" /> 保留原始 PNG/JPG（不自动转高质量 WebP）</label>
+          <label class="check-row"><input id="uploadDarkPlate" type="checkbox" /> 深色底板展示</label>
+        </div>
+      </div>
+      <div id="uploadStatus" class="field-hint"></div>
+      <div class="modal-foot" style="padding:0;border:0;">
+        <button type="button" class="icon-btn" data-close-dialog>取消</button>
+        <button id="uploadSubmitBtn" type="submit" class="icon-btn accent">开始上传</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="projectDialog" class="modal wide" closedby="any" aria-labelledby="projectDialogTitle">
+    <div class="modal-head">
+      <h2 id="projectDialogTitle">新建项目</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <form id="projectForm" class="modal-body" novalidate></form>
+  </dialog>
+
+  <dialog id="relationDialog" class="modal" closedby="any" aria-labelledby="relationDialogTitle">
+    <div class="modal-head">
+      <h2 id="relationDialogTitle">建立关联关系</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <form id="relationForm" class="modal-body" novalidate></form>
+  </dialog>
+
+  <dialog id="keysDialog" class="modal wide" closedby="any" aria-labelledby="keysDialogTitle">
+    <div class="modal-head">
+      <h2 id="keysDialogTitle">API Key 管理（CLI / MCP / Agent）</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <div id="keysDialogBody" class="modal-body"></div>
+  </dialog>
+
+  <dialog id="requestsDialog" class="modal wide" closedby="any" aria-labelledby="requestsDialogTitle">
+    <div class="modal-head">
+      <h2 id="requestsDialogTitle">访客 PIN 访问申请</h2>
+      <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
+    </div>
+    <div id="requestsDialogBody" class="modal-body"></div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <script>
-    const DEFAULT_COMMENT_TAGS = {
-      fix: { label: "🔧 待优化", short: "待优化" },
-      praise: { label: "👍 亮点", short: "亮点" },
-      idea: { label: "💡 建议", short: "建议" },
-      question: { label: "❓ 疑问", short: "疑问" }
-    };
-
-    let PROJECT = {
-      mark: "DraftDrop",
-      title: "设计展示与评审墙",
-      subtitle: "",
-      pageTitle: "DraftDrop · 设计展示与评审墙",
-      storageKey: "draftdrop_wall_v1",
-      searchPlaceholder: "搜索标题 / 标签 / 评论关键词…",
-      drawerButtonLabel: "需求 & 便签",
-      briefTabLabel: "项目需求",
-      sketchPadPlaceholder: "边看稿件边记录构思与待办（自动本地保存）…",
-      exportTitle: "设计说明与评审点评记录",
-      exportPrefix: "draftdrop-review"
-    };
-    let CATEGORIES = [{ id: "all", label: "全部" }];
-    let CAT_LABELS = {};
-    let CAT_TONES = {};
-    let ITEMS = [];
-    let STORE_KEY = PROJECT.storageKey;
-    let COMMENT_TAGS = { ...DEFAULT_COMMENT_TAGS };
-
-    const state = {
-      cat: "all",
-      query: "",
-      cols: 3,
-      wallGray: false,
-      theme: "light",
-      stars: new Set(),
-      descriptions: {}, // { [itemId]: string } - user design descriptions
-      comments: {},     // { [itemId]: Array<{ id, text, author, tag, x, y, resolved, createdAt }> }
-      reviewer: "",
-      sketchPad: "",
-      lbIndex: -1,
-      lbBg: "white",
-      lbGray: false,
-      lbGuide: false,
-      panelOpen: true,
-      pinMode: false,
-      showPins: true,
-      reviewFilter: "all", // all | pinned | open
-      activeCommentId: null,
-      pendingPin: null, // { x, y, tag }
-      panelTag: "idea",
-      zoom: 1,
-      panX: 0,
-      panY: 0
-    };
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.stars)) state.stars = new Set(parsed.stars);
-        if (parsed.descriptions && typeof parsed.descriptions === "object") {
-          state.descriptions = parsed.descriptions;
-        }
-        // Backward-compatible migration from v1 notes -> descriptions
-        if (parsed.notes && typeof parsed.notes === "object") {
-          for (const [k, v] of Object.entries(parsed.notes)) {
-            if (typeof v === "string" && v.trim() && !state.descriptions[k]) {
-              state.descriptions[k] = v;
-            }
-          }
-        }
-        if (parsed.comments && typeof parsed.comments === "object") {
-          state.comments = parsed.comments;
-        }
-        if (typeof parsed.reviewer === "string") state.reviewer = parsed.reviewer;
-        if (typeof parsed.sketchPad === "string") state.sketchPad = parsed.sketchPad;
-        if (parsed.theme === "dark" || parsed.theme === "light") state.theme = parsed.theme;
-        if ([2, 3, 4].includes(parsed.cols)) state.cols = parsed.cols;
-      } catch (_) {}
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({
-          stars: [...state.stars],
-          descriptions: state.descriptions,
-          comments: state.comments,
-          reviewer: state.reviewer,
-          sketchPad: state.sketchPad,
-          theme: state.theme,
-          cols: state.cols
-        }));
-      } catch (_) {}
-    }
-
-    const $ = (id) => document.getElementById(id);
-    const galleryEl = $("gallery");
-    const filterBarEl = $("filterBar");
-    const statusCountEl = $("statusCount");
-    const searchInputEl = $("searchInput");
-    const searchClearEl = $("searchClear");
-    const lightboxEl = $("lightbox");
-    const lbStageEl = $("lbStage");
-    const lbImgWrapEl = $("lbImgWrap");
-    const lbCanvasBoxEl = $("lbCanvasBox");
-    const lbImgEl = $("lbImg");
-    const lbGuideEl = $("lbGuide");
-    const lbPinLayerEl = $("lbPinLayer");
-    const lbPanelEl = $("lbPanel");
-    const lbAutoSummaryEl = $("lbAutoSummary");
-    const lbDesignDescEl = $("lbDesignDesc");
-    const descSavedHintEl = $("descSavedHint");
-    const commentListEl = $("commentList");
-    const commentCountBadgeEl = $("commentCountBadge");
-    const reviewerInputEl = $("reviewerInput");
-    const panelCommentFormEl = $("panelCommentForm");
-    const panelCommentTextEl = $("panelCommentText");
-    const pinComposerEl = $("pinComposer");
-    const pinComposerCoordEl = $("pinComposerCoord");
-    const pinComposerTextEl = $("pinComposerText");
-    const lbFilmstripEl = $("lbFilmstrip");
-    const toastEl = $("toast");
-
-    let toastTimer = null;
-    function showToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function clamp(val, min, max) {
-      return Math.max(min, Math.min(max, val));
-    }
-
-    function genId() {
-      return "cm_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
-    }
-
-    function formatTime(ts) {
-      const d = new Date(ts);
-      const pad = (n) => String(n).padStart(2, "0");
-      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    function getItemComments(id) {
-      const arr = state.comments[id];
-      return Array.isArray(arr) ? arr : [];
-    }
-
-    function getUserDesc(id) {
-      return (state.descriptions[id] || "").trim();
-    }
-
-    function getPinnedNumberMap(comments) {
-      const map = new Map();
-      let idx = 1;
-      for (const c of comments) {
-        if (typeof c.x === "number" && typeof c.y === "number") {
-          map.set(c.id, idx++);
-        }
-      }
-      return map;
-    }
-
-    function imgSrc(item) {
-      if (item.path) {
-        if (/^https?:\/\//i.test(item.path)) return item.path;
-        return item.path.split("/").map((seg) => (seg === "." || seg === ".." ? seg : encodeURIComponent(seg))).join("/");
-      }
-      return "./assets/" + encodeURIComponent(item.file || "");
-    }
-
-    function getFilteredItems() {
-      const q = state.query.trim().toLowerCase();
-      return ITEMS.filter((item) => {
-        if (state.cat === "starred" && !state.stars.has(item.id)) return false;
-        if (state.cat === "commented" && !getItemComments(item.id).length && !getUserDesc(item.id)) return false;
-        if (state.cat !== "all" && state.cat !== "starred" && state.cat !== "commented" && item.cat !== state.cat) return false;
-        if (!q) return true;
-        const commentsText = getItemComments(item.id).map((c) => `${c.author || ""} ${c.text}`).join(" ");
-        const hay = [
-          item.title,
-          item.desc,
-          item.file,
-          ...item.tags,
-          getUserDesc(item.id),
-          commentsText
-        ].join(" ").toLowerCase();
-        return hay.includes(q);
-      });
-    }
-
-    function renderFilters() {
-      const counts = { all: ITEMS.length, starred: state.stars.size, commented: 0 };
-      for (const it of ITEMS) {
-        counts[it.cat] = (counts[it.cat] || 0) + 1;
-        if (getItemComments(it.id).length || getUserDesc(it.id)) counts.commented++;
-      }
-
-      filterBarEl.innerHTML = "";
-      const allPills = [
-        ...CATEGORIES,
-        { id: "commented", label: "💬 已写说明/点评" },
-        { id: "starred", label: "★ 已收藏灵感", isStar: true }
-      ];
-
-      for (const c of allPills) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "pill" + (c.isStar ? " star-pill" : "") + (state.cat === c.id ? " active" : "");
-        btn.innerHTML = `${c.label} <span class="count">${counts[c.id] || 0}</span>`;
-        btn.addEventListener("click", () => {
-          state.cat = c.id;
-          renderFilters();
-          renderGallery();
-        });
-        filterBarEl.appendChild(btn);
-      }
-      updateSavedBadge();
-    }
-
-    function renderGallery() {
-      const list = getFilteredItems();
-      galleryEl.style.setProperty("--cols", state.cols);
-      galleryEl.classList.toggle("is-grayscale", state.wallGray);
-      const totalComments = ITEMS.reduce((acc, it) => acc + getItemComments(it.id).length, 0);
-      statusCountEl.textContent = `当前显示 ${list.length} / ${ITEMS.length} 件作品` +
-        (state.stars.size ? ` · 已收藏 ${state.stars.size} 件` : "") +
-        (totalComments ? ` · 共 ${totalComments} 条点评` : "");
-
-      galleryEl.innerHTML = "";
-      if (!list.length) {
-        const empty = document.createElement("div");
-        empty.className = "empty-state";
-        empty.innerHTML = state.cat === "starred"
-          ? "还没有收藏稿件。悬停任意卡片或点开大图按 <strong>S</strong> 即可收藏。"
-          : state.cat === "commented"
-            ? "还没有已写设计说明或点评的稿件。点击任意设计稿即可添加说明与图上定位点评。"
-            : "没有匹配的设计稿，试试切换分类或换个关键词。";
-        galleryEl.appendChild(empty);
-        return;
-      }
-
-      const frag = document.createDocumentFragment();
-      list.forEach((item, idx) => {
-        const starred = state.stars.has(item.id);
-        const userDesc = getUserDesc(item.id);
-        const comments = getItemComments(item.id);
-        const pinCount = comments.filter((c) => typeof c.x === "number").length;
-
-        const card = document.createElement("article");
-        card.className = "card";
-
-        const media = document.createElement("div");
-        media.className = "card-media" + (item.darkPlate ? " dark-plate" : "");
-        media.addEventListener("click", () => openLightbox(idx));
-
-        const img = document.createElement("img");
-        img.src = imgSrc(item);
-        img.alt = item.title;
-        img.loading = idx < 9 ? "eager" : "lazy";
-        img.decoding = "async";
-        media.appendChild(img);
-
-        const overlay = document.createElement("div");
-        overlay.className = "card-overlay-top";
-        const tone = CAT_TONES[item.cat];
-        const catCls = tone === "sketch" ? " cat-sketch" : (tone === "concept" ? " cat-concept" : "");
-        overlay.innerHTML = `<span class="cat-tag${catCls}">${escapeHtml(CAT_LABELS[item.cat] || item.cat)}</span>`;
-
-        const actions = document.createElement("div");
-        actions.className = "card-actions";
-
-        const starBtn = document.createElement("button");
-        starBtn.type = "button";
-        starBtn.className = "card-action-btn" + (starred ? " starred" : "");
-        starBtn.title = starred ? "取消收藏" : "收藏灵感";
-        starBtn.textContent = starred ? "★" : "☆";
-        starBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          toggleStar(item.id);
-        });
-
-        const zoomBtn = document.createElement("button");
-        zoomBtn.type = "button";
-        zoomBtn.className = "card-action-btn";
-        zoomBtn.title = "点开添加说明与点评";
-        zoomBtn.textContent = "⤢";
-        zoomBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openLightbox(idx);
-        });
-
-        actions.append(starBtn, zoomBtn);
-        overlay.appendChild(actions);
-        media.appendChild(overlay);
-
-        const body = document.createElement("div");
-        body.className = "card-body";
-        body.style.cursor = "pointer";
-        body.addEventListener("click", () => openLightbox(idx));
-
-        const shownDesc = userDesc || item.desc;
-        const badges = [];
-        if (userDesc) {
-          badges.push(`<span class="badge-chip desc-chip" title="${escapeHtml(userDesc)}">📝 已写说明</span>`);
-        }
-        if (comments.length) {
-          const pinPart = pinCount ? ` · 📍${pinCount}` : "";
-          badges.push(`<span class="badge-chip">💬 ${comments.length}${pinPart}</span>`);
-        }
-
-        body.innerHTML = `
-          <div class="card-head">
-            <h2 class="card-title">${escapeHtml(item.title)}</h2>
-            <span class="card-dim">${item.w}×${item.h}</span>
-          </div>
-          <p class="card-desc">${escapeHtml(shownDesc)}</p>
-          <div class="card-meta-row">
-            <div class="kw-list">${item.tags.map((t) => `<span class="kw">${escapeHtml(t)}</span>`).join("")}</div>
-            ${badges.length ? `<div class="card-badges">${badges.join("")}</div>` : ""}
-          </div>
-        `;
-
-        card.append(media, body);
-        frag.appendChild(card);
-      });
-
-      galleryEl.appendChild(frag);
-    }
-
-    function toggleStar(id) {
-      if (state.stars.has(id)) {
-        state.stars.delete(id);
-        showToast("已取消收藏");
-      } else {
-        state.stars.add(id);
-        showToast("已加入收藏灵感 ★");
-      }
-      saveState();
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-      if (lightboxEl.open) syncLightboxControls();
-    }
-
-    /* Lightbox Logic */
-    let activeList = [];
-
-    function currentItem() {
-      return activeList[state.lbIndex] || null;
-    }
-
-    function openLightbox(index) {
-      activeList = getFilteredItems();
-      if (!activeList.length) return;
-      state.lbIndex = Math.max(0, Math.min(index, activeList.length - 1));
-      if (!lightboxEl.open) {
-        lightboxEl.showModal();
-      }
-      renderFilmstrip();
-      showLightboxItem(state.lbIndex);
-    }
-
-    function openLightboxById(id) {
-      state.cat = "all";
-      state.query = "";
-      searchInputEl.value = "";
-      searchClearEl.classList.remove("visible");
-      renderFilters();
-      renderGallery();
-      const idx = ITEMS.findIndex((i) => i.id === id);
-      if (idx >= 0) {
-        closeDrawer();
-        openLightbox(idx);
-      }
-    }
-
-    function showLightboxItem(index) {
-      if (!activeList.length) return;
-      state.lbIndex = (index + activeList.length) % activeList.length;
-      const item = activeList[state.lbIndex];
-      state.activeCommentId = null;
-      closePinComposer();
-      resetTransform();
-
-      lbImgEl.src = imgSrc(item);
-      lbImgEl.alt = item.title;
-      $("lbIndex").textContent = `${state.lbIndex + 1} / ${activeList.length}`;
-      $("lbTitle").textContent = item.title;
-      $("lbSize").textContent = `${item.w}×${item.h}`;
-      lbAutoSummaryEl.textContent = item.desc;
-      lbDesignDescEl.value = state.descriptions[item.id] || "";
-      descSavedHintEl.textContent = getUserDesc(item.id) ? "已保存自定义说明" : "自动保存";
-
-      if (item.darkPlate && state.lbBg === "white") {
-        setStageBg("dark", false);
-      } else if (!item.darkPlate && state.lbBg === "dark" && !userPickedBg) {
-        setStageBg("white", false);
-      }
-
-      syncLightboxControls();
-      renderPins();
-      renderCommentList();
-      highlightFilmstrip();
-    }
-
-    let userPickedBg = false;
-    function setStageBg(bg, manual = true) {
-      if (manual) userPickedBg = true;
-      state.lbBg = bg;
-      lbStageEl.dataset.bg = bg;
-      document.querySelectorAll(".bg-opt").forEach((b) => {
-        b.classList.toggle("active", b.dataset.bg === bg);
-      });
-    }
-
-    function setPinMode(enabled) {
-      state.pinMode = enabled;
-      if (enabled && !state.showPins) state.showPins = true;
-      if (!enabled) closePinComposer();
-      syncLightboxControls();
-    }
-
-    function syncLightboxControls() {
-      const item = currentItem();
-      if (!item) return;
-      const starred = state.stars.has(item.id);
-      const starBtn = $("lbStarBtn");
-      starBtn.classList.toggle("starred", starred);
-      starBtn.textContent = starred ? "★ 已收藏" : "☆ 收藏";
-
-      $("lbGrayBtn").classList.toggle("active", state.lbGray);
-      lbImgEl.classList.toggle("grayscale", state.lbGray);
-
-      $("lbGuideBtn").classList.toggle("active", state.lbGuide);
-      lbGuideEl.classList.toggle("visible", state.lbGuide);
-
-      $("lbPinModeBtn").classList.toggle("active", state.pinMode);
-      $("panelPinTrigger").classList.toggle("active", state.pinMode);
-      $("panelPinTrigger").textContent = state.pinMode ? "✕ 退出定位" : "📍 图上定位";
-      lbStageEl.classList.toggle("pin-mode", state.pinMode);
-
-      const pinCount = getItemComments(item.id).filter((c) => typeof c.x === "number").length;
-      const togglePinsBtn = $("lbTogglePinsBtn");
-      togglePinsBtn.classList.toggle("active", state.showPins);
-      togglePinsBtn.textContent = state.showPins ? `标点 (${pinCount})` : `标点已隐藏 (${pinCount})`;
-      lbPinLayerEl.classList.toggle("hidden", !state.showPins);
-
-      $("lbPanelBtn").classList.toggle("active", state.panelOpen);
-      lbPanelEl.classList.toggle("collapsed", !state.panelOpen);
-
-      const isFull = Boolean(document.fullscreenElement);
-      $("lbFullBtn").classList.toggle("active", isFull);
-      $("lbFullBtn").textContent = isFull ? "⤡ 退出全屏" : "⤢ 真全屏";
-    }
-
-    function renderFilmstrip() {
-      lbFilmstripEl.innerHTML = "";
-      activeList.forEach((item, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "film-thumb";
-        btn.title = item.title;
-        btn.innerHTML = `<img src="${imgSrc(item)}" alt="" loading="lazy" />${state.stars.has(item.id) ? '<span class="film-star-dot"></span>' : ""}`;
-        btn.addEventListener("click", () => showLightboxItem(idx));
-        lbFilmstripEl.appendChild(btn);
-      });
-    }
-
-    function highlightFilmstrip() {
-      const thumbs = lbFilmstripEl.querySelectorAll(".film-thumb");
-      thumbs.forEach((t, i) => {
-        const active = i === state.lbIndex;
-        t.classList.toggle("active", active);
-        if (active) t.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-      });
-    }
-
-    /* Spatial Pins & Reviews Rendering */
-    function renderPins() {
-      lbPinLayerEl.innerHTML = "";
-      const item = currentItem();
-      if (!item) return;
-
-      const comments = getItemComments(item.id);
-      const numMap = getPinnedNumberMap(comments);
-
-      for (const c of comments) {
-        if (typeof c.x !== "number" || typeof c.y !== "number") continue;
-        const num = numMap.get(c.id);
-        const pin = document.createElement("button");
-        pin.type = "button";
-        pin.className = "pin-dot" +
-          (c.tag ? ` tag-${c.tag}` : "") +
-          (c.resolved ? " resolved" : "") +
-          (state.activeCommentId === c.id ? " active" : "");
-        pin.style.left = `${c.x}%`;
-        pin.style.top = `${c.y}%`;
-        pin.setAttribute("aria-label", `定位点评 #${num}: ${c.text}`);
-
-        const labelSpan = document.createElement("span");
-        labelSpan.textContent = String(num);
-        const tip = document.createElement("div");
-        tip.className = "pin-tooltip";
-        const tagMeta = COMMENT_TAGS[c.tag];
-        const prefix = (c.author ? `${c.author} · ` : "") + (tagMeta ? `${tagMeta.label}\n` : "");
-        tip.textContent = prefix + c.text;
-        pin.append(labelSpan, tip);
-
-        // Click to select & drag (>4px) to reposition pin
-        pin.addEventListener("pointerdown", (e) => {
-          e.stopPropagation();
-          const startX = e.clientX;
-          const startY = e.clientY;
-          let moved = false;
-          pin.setPointerCapture(e.pointerId);
-
-          const onMove = (ev) => {
-            if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
-            moved = true;
-            const rect = lbImgEl.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const nx = clamp(((ev.clientX - rect.left) / rect.width) * 100, 0, 100);
-            const ny = clamp(((ev.clientY - rect.top) / rect.height) * 100, 0, 100);
-            c.x = Math.round(nx * 10) / 10;
-            c.y = Math.round(ny * 10) / 10;
-            pin.style.left = `${c.x}%`;
-            pin.style.top = `${c.y}%`;
-          };
-
-          const onUp = () => {
-            pin.removeEventListener("pointermove", onMove);
-            pin.removeEventListener("pointerup", onUp);
-            pin.removeEventListener("pointercancel", onUp);
-            if (moved) {
-              saveState();
-              renderCommentList();
-              showToast(`已调整标点 #${num} 位置 (${c.x}%, ${c.y}%)`);
-            } else {
-              selectComment(c.id, true);
-            }
-          };
-
-          pin.addEventListener("pointermove", onMove);
-          pin.addEventListener("pointerup", onUp);
-          pin.addEventListener("pointercancel", onUp);
-        });
-
-        pin.addEventListener("click", (e) => e.stopPropagation());
-        lbPinLayerEl.appendChild(pin);
-      }
-
-      // Render pulsing draft pin if composer is open
-      if (state.pendingPin) {
-        const draft = document.createElement("div");
-        draft.className = "pin-dot draft";
-        draft.style.left = `${state.pendingPin.x}%`;
-        draft.style.top = `${state.pendingPin.y}%`;
-        draft.innerHTML = "<span>+</span>";
-        lbPinLayerEl.appendChild(draft);
-      }
-    }
-
-    function selectComment(commentId, scrollToCard = false) {
-      state.activeCommentId = commentId;
-      if (!state.panelOpen) {
-        state.panelOpen = true;
-        syncLightboxControls();
-      }
-      renderPins();
-      renderCommentList();
-      if (scrollToCard) {
-        const card = commentListEl.querySelector(`[data-cid="${commentId}"]`);
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-    }
-
-    function renderCommentList() {
-      const item = currentItem();
-      if (!item) return;
-      const all = getItemComments(item.id);
-      const numMap = getPinnedNumberMap(all);
-      const pinnedTotal = numMap.size;
-      commentCountBadgeEl.textContent = `(${all.length}${pinnedTotal ? ` · 📍${pinnedTotal}` : ""})`;
-
-      const filtered = all.filter((c) => {
-        if (state.reviewFilter === "pinned") return typeof c.x === "number";
-        if (state.reviewFilter === "open") return !c.resolved;
-        return true;
-      });
-
-      commentListEl.innerHTML = "";
-      if (!filtered.length) {
-        const empty = document.createElement("div");
-        empty.className = "comment-empty";
-        empty.innerHTML = all.length
-          ? "当前筛选条件下没有点评记录。"
-          : "暂无点评。<br/>点击上方 <strong>📍 图上定位</strong> 后在图片任意局部点击标注，或在下方发表整体点评。";
-        commentListEl.appendChild(empty);
-        return;
-      }
-
-      for (const c of filtered) {
-        const isPinned = typeof c.x === "number" && typeof c.y === "number";
-        const num = numMap.get(c.id);
-        const tagMeta = COMMENT_TAGS[c.tag];
-
-        const card = document.createElement("div");
-        card.className = "comment-card" +
-          (c.resolved ? " resolved" : "") +
-          (state.activeCommentId === c.id ? " active" : "");
-        card.dataset.cid = c.id;
-
-        const badgeCls = isPinned ? `comment-pin-badge${c.tag ? ` tag-${c.tag}` : ""}` : "comment-pin-badge general";
-        const badgeText = isPinned ? `#${num}` : "整体";
-
-        card.innerHTML = `
-          <div class="comment-card-head">
-            <div class="comment-left-meta">
-              <span class="${badgeCls}">${badgeText}</span>
-              <span class="comment-author">${escapeHtml(c.author || "评审")}</span>
-              ${tagMeta ? `<span class="comment-tag-pill">${tagMeta.label}</span>` : ""}
-            </div>
-            <span class="comment-time">${formatTime(c.createdAt)}</span>
-          </div>
-          <p class="comment-text">${escapeHtml(c.text)}</p>
-          <div class="comment-foot">
-            <span class="comment-coord">${isPinned ? `📍 坐标 ${c.x}%, ${c.y}%` : "💬 整体意见"}</span>
-            <div class="comment-ops">
-              <button type="button" class="comment-op-btn" data-op="resolve">${c.resolved ? "↺ 重开" : "✓ 已处理"}</button>
-              <button type="button" class="comment-op-btn" data-op="edit">编辑</button>
-              <button type="button" class="comment-op-btn del" data-op="delete">删除</button>
-            </div>
-          </div>
-        `;
-
-        card.addEventListener("click", (e) => {
-          const opBtn = e.target.closest("[data-op]");
-          if (opBtn) {
-            e.stopPropagation();
-            handleCommentOp(item.id, c.id, opBtn.dataset.op);
-            return;
-          }
-          if (isPinned && !state.showPins) {
-            state.showPins = true;
-            syncLightboxControls();
-          }
-          selectComment(c.id, false);
-        });
-
-        commentListEl.appendChild(card);
-      }
-    }
-
-    function handleCommentOp(itemId, commentId, op) {
-      const arr = getItemComments(itemId);
-      const idx = arr.findIndex((c) => c.id === commentId);
-      if (idx < 0) return;
-      const target = arr[idx];
-
-      if (op === "resolve") {
-        target.resolved = !target.resolved;
-        showToast(target.resolved ? "已标记为已处理" : "已重新打开点评");
-      } else if (op === "edit") {
-        const next = prompt("编辑点评内容：", target.text);
-        if (next === null || !next.trim()) return;
-        target.text = next.trim();
-        showToast("已更新点评内容");
-      } else if (op === "delete") {
-        arr.splice(idx, 1);
-        if (!arr.length) delete state.comments[itemId];
-        if (state.activeCommentId === commentId) state.activeCommentId = null;
-        showToast("已删除点评");
-      }
-
-      saveState();
-      syncLightboxControls();
-      renderPins();
-      renderCommentList();
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-    }
-
-    function addComment({ text, tag, x = null, y = null }) {
-      const item = currentItem();
-      if (!item) return;
-      const clean = text.trim();
-      if (!clean) return;
-      if (!Array.isArray(state.comments[item.id])) state.comments[item.id] = [];
-
-      const entry = {
-        id: genId(),
-        text: clean,
-        author: (state.reviewer || "").trim() || "评审",
-        tag: tag || "idea",
-        x: typeof x === "number" ? x : null,
-        y: typeof y === "number" ? y : null,
-        resolved: false,
-        createdAt: Date.now()
-      };
-      state.comments[item.id].push(entry);
-      state.activeCommentId = entry.id;
-      saveState();
-      syncLightboxControls();
-      renderPins();
-      renderCommentList();
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-      showToast(typeof x === "number" ? `已添加定位点评 (${x}%, ${y}%)` : "已发布整体点评");
-    }
-
-    function openPinComposer(xPct, yPct, clientX, clientY) {
-      const x = Math.round(clamp(xPct, 0, 100) * 10) / 10;
-      const y = Math.round(clamp(yPct, 0, 100) * 10) / 10;
-      const prevTag = state.pendingPin ? state.pendingPin.tag : "fix";
-      state.pendingPin = { x, y, tag: prevTag };
-      pinComposerCoordEl.textContent = `X ${x}%, Y ${y}%`;
-
-      const stageRect = lbStageEl.getBoundingClientRect();
-      const boxW = 304;
-      const boxH = 228;
-      let left = clientX - stageRect.left + 16;
-      let top = clientY - stageRect.top - 24;
-      if (left + boxW > stageRect.width - 12) left = clientX - stageRect.left - boxW - 16;
-      left = clamp(left, 12, Math.max(12, stageRect.width - boxW - 12));
-      top = clamp(top, 52, Math.max(52, stageRect.height - boxH - 12));
-
-      pinComposerEl.style.left = `${left}px`;
-      pinComposerEl.style.top = `${top}px`;
-      pinComposerEl.classList.add("open");
-      pinComposerTextEl.value = "";
-      renderPins();
-      pinComposerTextEl.focus();
-    }
-
-    function closePinComposer() {
-      state.pendingPin = null;
-      pinComposerEl.classList.remove("open");
-      renderPins();
-    }
-
-    /* IME-safe Enter-to-Submit helper (Modern Web Guidance) */
-    function bindImeSafeEnterSubmit(textarea, form) {
-      textarea.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" && !event.shiftKey) {
-          event.preventDefault();
-          if (event.isComposing || event.keyCode === 229) return;
-          form.requestSubmit();
-        }
-      });
-    }
-
-    bindImeSafeEnterSubmit(pinComposerTextEl, pinComposerEl);
-    bindImeSafeEnterSubmit(panelCommentTextEl, panelCommentFormEl);
-
-    pinComposerEl.addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!state.pendingPin) return;
-      const text = pinComposerTextEl.value.trim();
-      if (!text) {
-        pinComposerTextEl.focus();
-        return;
-      }
-      const { x, y, tag } = state.pendingPin;
-      state.pendingPin = null;
-      pinComposerEl.classList.remove("open");
-      addComment({ text, tag, x, y });
-    });
-
-    $("pinComposerCancel").addEventListener("click", closePinComposer);
-
-    $("pinComposerTags").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-tag]");
-      if (!btn) return;
-      if (state.pendingPin) state.pendingPin.tag = btn.dataset.tag;
-      $("pinComposerTags").querySelectorAll(".pin-tag-chip").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-    });
-
-    $("panelComposerTags").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-tag]");
-      if (!btn) return;
-      state.panelTag = btn.dataset.tag;
-      $("panelComposerTags").querySelectorAll(".pin-tag-chip").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-    });
-
-    panelCommentFormEl.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = panelCommentTextEl.value.trim();
-      if (!text) {
-        panelCommentTextEl.focus();
-        return;
-      }
-      addComment({ text, tag: state.panelTag });
-      panelCommentTextEl.value = "";
-    });
-
-    reviewerInputEl.addEventListener("input", () => {
-      state.reviewer = reviewerInputEl.value;
-      saveState();
-    });
-
-    document.querySelectorAll(".review-filter-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.reviewFilter = btn.dataset.rfilter;
-        document.querySelectorAll(".review-filter-btn").forEach((b) => {
-          b.classList.toggle("active", b === btn);
-        });
-        renderCommentList();
-      });
-    });
-
-    /* Per-item Design Description */
-    lbDesignDescEl.addEventListener("input", () => {
-      const item = currentItem();
-      if (!item) return;
-      const val = lbDesignDescEl.value;
-      if (val.trim()) state.descriptions[item.id] = val;
-      else delete state.descriptions[item.id];
-      descSavedHintEl.textContent = val.trim() ? "已自动保存 ✓" : "自动保存";
-      saveState();
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-    });
-
-    $("fillDefaultDescBtn").addEventListener("click", () => {
-      const item = currentItem();
-      if (!item) return;
-      lbDesignDescEl.value = item.desc;
-      state.descriptions[item.id] = item.desc;
-      descSavedHintEl.textContent = "已填入初始概要";
-      saveState();
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-      lbDesignDescEl.focus();
-    });
-
-    /* Zoom, Pan & Canvas Click-to-Pin */
-    function applyTransform() {
-      lbImgWrapEl.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoom})`;
-      lbImgWrapEl.style.setProperty("--lb-zoom", String(state.zoom));
-      lbImgWrapEl.classList.toggle("zoomed", state.zoom > 1.01 && !state.pinMode);
-      $("zoomResetBtn").textContent = `${Math.round(state.zoom * 100)}%`;
-    }
-
-    function resetTransform() {
-      state.zoom = 1;
-      state.panX = 0;
-      state.panY = 0;
-      applyTransform();
-    }
-
-    function setZoom(nextZoom) {
-      state.zoom = Math.max(0.5, Math.min(4.5, nextZoom));
-      if (state.zoom <= 1.01) {
-        state.panX = 0;
-        state.panY = 0;
-      }
-      applyTransform();
-    }
-
-    lbStageEl.addEventListener("wheel", (e) => {
-      if (!lightboxEl.open) return;
-      if (e.target.closest(".pin-composer")) return;
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.14 : 0.88;
-      setZoom(state.zoom * factor);
-    }, { passive: false });
-
-    let dragging = false, movedDuringDrag = false, startX = 0, startY = 0, origPanX = 0, origPanY = 0;
-    lbImgWrapEl.addEventListener("pointerdown", (e) => {
-      if (e.target.closest(".pin-dot")) return;
-      movedDuringDrag = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      if (state.zoom <= 1.01) return;
-      dragging = true;
-      origPanX = state.panX;
-      origPanY = state.panY;
-      lbImgWrapEl.classList.add("dragging");
-      lbImgWrapEl.setPointerCapture(e.pointerId);
-    });
-
-    lbImgWrapEl.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) movedDuringDrag = true;
-      state.panX = origPanX + (e.clientX - startX);
-      state.panY = origPanY + (e.clientY - startY);
-      applyTransform();
-    });
-
-    function endDrag() {
-      dragging = false;
-      lbImgWrapEl.classList.remove("dragging");
-    }
-    lbImgWrapEl.addEventListener("pointerup", endDrag);
-    lbImgWrapEl.addEventListener("pointercancel", endDrag);
-
-    // Click on image box to drop pin (in pin mode or Shift+click)
-    lbCanvasBoxEl.addEventListener("click", (e) => {
-      if (e.target.closest(".pin-dot")) return;
-      if (movedDuringDrag) {
-        movedDuringDrag = false;
-        return;
-      }
-      if (!state.pinMode && !e.shiftKey) return;
-      e.stopPropagation();
-      const rect = lbImgEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const xPct = ((e.clientX - rect.left) / rect.width) * 100;
-      const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-      if (!state.showPins) {
-        state.showPins = true;
-        syncLightboxControls();
-      }
-      openPinComposer(xPct, yPct, e.clientX, e.clientY);
-    });
-
-    lbImgWrapEl.addEventListener("dblclick", (e) => {
-      if (state.pinMode || e.target.closest(".pin-dot")) return;
-      if (state.zoom > 1.1) resetTransform();
-      else setZoom(2.2);
-    });
-
-    // Click empty stage area: close pin composer first, otherwise close lightbox when not zoomed/pinMode
-    lbStageEl.addEventListener("click", (e) => {
-      if (e.target === lbStageEl) {
-        if (state.pendingPin) {
-          closePinComposer();
-          return;
-        }
-        if (state.zoom <= 1.01 && !state.pinMode) {
-          closeLightbox();
-        }
-      }
-    });
-
-    function closeLightbox() {
-      closePinComposer();
-      state.pinMode = false;
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-      if (lightboxEl.open) lightboxEl.close();
-      userPickedBg = false;
-    }
-
-    // Intercept Esc via native cancel event if pin composer or pin mode is active
-    lightboxEl.addEventListener("cancel", (e) => {
-      if (state.pendingPin) {
-        e.preventDefault();
-        closePinComposer();
-      } else if (state.pinMode) {
-        e.preventDefault();
-        setPinMode(false);
-      }
-    });
-
-    async function toggleFullscreen() {
-      try {
-        if (!document.fullscreenElement) {
-          await lightboxEl.requestFullscreen();
-        } else {
-          await document.exitFullscreen();
-        }
-      } catch (_) {
-        showToast("当前环境不支持浏览器原生全屏");
-      }
-      syncLightboxControls();
-    }
-
-    document.addEventListener("fullscreenchange", () => {
-      if (lightboxEl.open) syncLightboxControls();
-    });
-
-    /* Controls binding */
-    $("lbPinModeBtn").addEventListener("click", () => setPinMode(!state.pinMode));
-    $("panelPinTrigger").addEventListener("click", () => setPinMode(!state.pinMode));
-    $("exitPinModeBtn").addEventListener("click", () => setPinMode(false));
-
-    $("lbTogglePinsBtn").addEventListener("click", () => {
-      state.showPins = !state.showPins;
-      if (!state.showPins) closePinComposer();
-      syncLightboxControls();
-    });
-
-    $("lbPanelBtn").addEventListener("click", () => {
-      state.panelOpen = !state.panelOpen;
-      syncLightboxControls();
-    });
-
-    $("zoomInBtn").addEventListener("click", () => setZoom(state.zoom * 1.25));
-    $("zoomOutBtn").addEventListener("click", () => setZoom(state.zoom / 1.25));
-    $("zoomResetBtn").addEventListener("click", resetTransform);
-    $("lbPrev").addEventListener("click", () => showLightboxItem(state.lbIndex - 1));
-    $("lbNext").addEventListener("click", () => showLightboxItem(state.lbIndex + 1));
-    $("lbCloseBtn").addEventListener("click", closeLightbox);
-    $("lbFullBtn").addEventListener("click", toggleFullscreen);
-
-    document.querySelectorAll(".bg-opt").forEach((btn) => {
-      btn.addEventListener("click", () => setStageBg(btn.dataset.bg, true));
-    });
-
-    $("lbGrayBtn").addEventListener("click", () => {
-      state.lbGray = !state.lbGray;
-      syncLightboxControls();
-    });
-
-    $("lbGuideBtn").addEventListener("click", () => {
-      state.lbGuide = !state.lbGuide;
-      syncLightboxControls();
-    });
-
-    $("lbStarBtn").addEventListener("click", () => {
-      const item = currentItem();
-      if (item) {
-        toggleStar(item.id);
-        renderFilmstrip();
-        highlightFilmstrip();
-      }
-    });
-
-    /* Global Keyboard Shortcuts */
-    document.addEventListener("keydown", (e) => {
-      const tag = (e.target && e.target.tagName) || "";
-      const typing = tag === "INPUT" || tag === "TEXTAREA";
-
-      if (lightboxEl.open) {
-        if (typing) {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            if (e.target === pinComposerTextEl) {
-              closePinComposer();
-            } else {
-              e.target.blur();
-            }
-          }
-          return;
-        }
-        if (e.key === "ArrowLeft") { e.preventDefault(); showLightboxItem(state.lbIndex - 1); }
-        else if (e.key === "ArrowRight") { e.preventDefault(); showLightboxItem(state.lbIndex + 1); }
-        else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(state.zoom * 1.25); }
-        else if (e.key === "-") { e.preventDefault(); setZoom(state.zoom / 1.25); }
-        else if (e.key === "0") { e.preventDefault(); resetTransform(); }
-        else if (e.key === "c" || e.key === "C") { e.preventDefault(); setPinMode(!state.pinMode); }
-        else if (e.key === "p" || e.key === "P") { e.preventDefault(); state.panelOpen = !state.panelOpen; syncLightboxControls(); }
-        else if (e.key === "g" || e.key === "G") { e.preventDefault(); state.lbGray = !state.lbGray; syncLightboxControls(); }
-        else if (e.key === "r" || e.key === "R") { e.preventDefault(); state.lbGuide = !state.lbGuide; syncLightboxControls(); }
-        else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
-        else if (e.key === "s" || e.key === "S") {
-          e.preventDefault();
-          const item = currentItem();
-          if (item) { toggleStar(item.id); renderFilmstrip(); highlightFilmstrip(); }
-        }
-      } else if (!typing && e.key === "/") {
-        e.preventDefault();
-        searchInputEl.focus();
-      }
-    });
-
-    /* Topbar controls */
-    searchInputEl.addEventListener("input", () => {
-      state.query = searchInputEl.value;
-      searchClearEl.classList.toggle("visible", Boolean(state.query));
-      renderGallery();
-    });
-
-    searchClearEl.addEventListener("click", () => {
-      state.query = "";
-      searchInputEl.value = "";
-      searchClearEl.classList.remove("visible");
-      renderGallery();
-      searchInputEl.focus();
-    });
-
-    document.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.cols = Number(btn.dataset.cols);
-        document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-        saveState();
-        renderGallery();
-      });
-    });
-
-    $("wallGrayBtn").addEventListener("click", () => {
-      state.wallGray = !state.wallGray;
-      $("wallGrayBtn").classList.toggle("primary", state.wallGray);
-      renderGallery();
-    });
-
-    function applyTheme() {
-      document.documentElement.dataset.theme = state.theme;
-      $("themeBtn").textContent = state.theme === "dark" ? "浅色画布" : "深色画布";
-    }
-
-    $("themeBtn").addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
-      applyTheme();
-      saveState();
-    });
-
-    /* Drawer: Brief & Sketch Notes */
-    const drawerEl = $("drawer");
-    const drawerBackdropEl = $("drawerBackdrop");
-    const sketchPadEl = $("sketchPad");
-
-    function openDrawer(tab) {
-      drawerEl.classList.add("open");
-      drawerBackdropEl.classList.add("open");
-      if (tab) switchDrawerTab(tab);
-      renderSavedList();
-    }
-
-    function closeDrawer() {
-      drawerEl.classList.remove("open");
-      drawerBackdropEl.classList.remove("open");
-    }
-
-    function switchDrawerTab(tab) {
-      document.querySelectorAll(".drawer-tab").forEach((t) => {
-        t.classList.toggle("active", t.dataset.tab === tab);
-      });
-      $("tabBrief").hidden = tab !== "brief";
-      $("tabNotes").hidden = tab !== "notes";
-    }
-
-    $("drawerBtn").addEventListener("click", () => openDrawer());
-    $("drawerClose").addEventListener("click", closeDrawer);
-    drawerBackdropEl.addEventListener("click", closeDrawer);
-
-    document.querySelectorAll(".drawer-tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchDrawerTab(btn.dataset.tab));
-    });
-
-    sketchPadEl.addEventListener("input", () => {
-      state.sketchPad = sketchPadEl.value;
-      saveState();
-    });
-
-    function getTrackedIds() {
-      const ids = new Set([...state.stars]);
-      for (const [k, v] of Object.entries(state.descriptions)) {
-        if ((v || "").trim()) ids.add(k);
-      }
-      for (const [k, v] of Object.entries(state.comments)) {
-        if (Array.isArray(v) && v.length) ids.add(k);
-      }
-      return ids;
-    }
-
-    function updateSavedBadge() {
-      $("savedBadge").textContent = getTrackedIds().size;
-    }
-
-    function renderSavedList() {
-      const container = $("savedList");
-      const ids = getTrackedIds();
-      const items = ITEMS.filter((i) => ids.has(i.id));
-      container.innerHTML = "";
-      if (!items.length) {
-        container.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:12px 0;">暂无收藏、设计说明或点评。点开任意稿件即可撰写说明或图上定位点评，会自动汇总在这里。</div>`;
-        return;
-      }
-      for (const it of items) {
-        const div = document.createElement("div");
-        div.className = "saved-item";
-        const starPrefix = state.stars.has(it.id) ? "★ " : "";
-        const cmCount = getItemComments(it.id).length;
-        const userDesc = getUserDesc(it.id);
-        const summary = [
-          cmCount ? `💬 ${cmCount} 条点评` : "",
-          userDesc || it.desc
-        ].filter(Boolean).join(" · ");
-        div.innerHTML = `
-          <img src="${imgSrc(it)}" alt="" />
-          <div class="saved-item-text">
-            <div class="saved-item-title">${escapeHtml(starPrefix + it.title)}</div>
-            <div class="saved-item-note">${escapeHtml(summary)}</div>
-          </div>
-        `;
-        div.addEventListener("click", () => openLightboxById(it.id));
-        container.appendChild(div);
-      }
-    }
-
-    function buildNotesMarkdown() {
-      const lines = [
-        `# ${PROJECT.exportTitle || "设计说明与评审点评记录"}`,
-        "",
-        `导出时间：${new Date().toLocaleString("zh-CN")}`,
-        ""
-      ];
-      if (state.sketchPad.trim()) {
-        lines.push("## 一、草图构思便签", "", state.sketchPad.trim(), "");
-      }
-      const ids = getTrackedIds();
-      const items = ITEMS.filter((i) => ids.has(i.id));
-      if (items.length) {
-        lines.push("## 二、稿件设计说明与点评汇总", "");
-        for (const it of items) {
-          const star = state.stars.has(it.id) ? "★ " : "";
-          const relPath = it.path ? it.path.replace(/^\.\//, "") : `ref/${it.file}`;
-          const userDesc = getUserDesc(it.id);
-          const comments = getItemComments(it.id);
-          const numMap = getPinnedNumberMap(comments);
-          lines.push(`### ${star}${it.title}（\`${relPath}\`）`);
-          if (userDesc) lines.push(`- **设计说明**：${userDesc.replace(/\n/g, " ")}`);
-          else lines.push(`- **初始概要**：${it.desc}`);
-          if (comments.length) {
-            lines.push(`- **点评记录（${comments.length} 条）**：`);
-            for (const c of comments) {
-              const isPin = typeof c.x === "number";
-              const pos = isPin ? `定位 #${numMap.get(c.id)} (${c.x}%, ${c.y}%)` : "整体点评";
-              const tagLabel = COMMENT_TAGS[c.tag] ? `[${COMMENT_TAGS[c.tag].short}] ` : "";
-              const status = c.resolved ? "（已处理）" : "";
-              lines.push(`  - ${pos} ${tagLabel}**${c.author || "评审"}**：${c.text.replace(/\n/g, " ")}${status}`);
-            }
-          }
-          lines.push("");
-        }
-      }
-      return lines.join("\n");
-    }
-
-    $("copyNotesBtn").addEventListener("click", async () => {
-      const md = buildNotesMarkdown();
-      try {
-        await navigator.clipboard.writeText(md);
-        showToast("已复制 Markdown 评审笔记");
-      } catch (_) {
-        showToast("复制失败，请使用导出 .md 按钮");
-      }
-    });
-
-    $("exportNotesBtn").addEventListener("click", () => {
-      const md = buildNotesMarkdown();
-      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      const filename = `${PROJECT.exportPrefix || "draftdrop-review"}.md`;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`已导出 ${filename}`);
-    });
-
-    $("exportJsonBtn").addEventListener("click", () => {
-      const payload = {
-        version: 2,
-        exportedAt: new Date().toISOString(),
-        stars: [...state.stars],
-        descriptions: state.descriptions,
-        comments: state.comments,
-        sketchPad: state.sketchPad
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      const filename = `${PROJECT.exportPrefix || "draftdrop-review"}-backup.json`;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`已导出 ${filename}`);
-    });
-
-    $("importJsonBtn").addEventListener("click", () => $("importJsonInput").click());
-    $("importJsonInput").addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        if (Array.isArray(parsed.stars)) parsed.stars.forEach((id) => state.stars.add(id));
-        if (parsed.descriptions && typeof parsed.descriptions === "object") {
-          Object.assign(state.descriptions, parsed.descriptions);
-        }
-        if (parsed.comments && typeof parsed.comments === "object") {
-          for (const [itemId, arr] of Object.entries(parsed.comments)) {
-            if (!Array.isArray(arr)) continue;
-            const existing = getItemComments(itemId);
-            const seen = new Set(existing.map((c) => c.id));
-            const merged = [...existing];
-            for (const c of arr) {
-              if (c && c.id && !seen.has(c.id)) {
-                merged.push(c);
-                seen.add(c.id);
-              }
-            }
-            state.comments[itemId] = merged;
-          }
-        }
-        if (typeof parsed.sketchPad === "string" && parsed.sketchPad.trim()) {
-          state.sketchPad = parsed.sketchPad;
-          sketchPadEl.value = state.sketchPad;
-        }
-        saveState();
-        renderFilters();
-        renderGallery();
-        renderSavedList();
-        if (lightboxEl.open) showLightboxItem(state.lbIndex);
-        showToast("已合并导入 JSON 说明与点评数据");
-      } catch (_) {
-        showToast("JSON 文件格式无效，导入失败");
-      }
-    });
-
-    function renderBrief(brief) {
-      const container = $("tabBrief");
-      container.innerHTML = "";
-      const sections = (brief && Array.isArray(brief.sections)) ? brief.sections : [];
-      const routes = (brief && Array.isArray(brief.routes)) ? brief.routes : [];
-
-      if (!sections.length && !routes.length) {
-        container.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:12px 0;">未在 <code>wall.config.json</code> 中配置项目需求说明。</div>`;
-        return;
-      }
-
-      for (const sec of sections) {
-        const block = document.createElement("div");
-        block.className = "brief-block";
-        const h4 = document.createElement("h4");
-        h4.textContent = sec.title || "";
-        block.appendChild(h4);
-        if (Array.isArray(sec.bullets) && sec.bullets.length) {
-          const ul = document.createElement("ul");
-          for (const b of sec.bullets) {
-            const li = document.createElement("li");
-            if (typeof b === "string") {
-              li.textContent = b;
-            } else {
-              if (b.lead) {
-                const strong = document.createElement("strong");
-                strong.textContent = b.lead;
-                li.appendChild(strong);
-              }
-              li.appendChild(document.createTextNode(b.text || ""));
-            }
-            ul.appendChild(li);
-          }
-          block.appendChild(ul);
-        }
-        container.appendChild(block);
-      }
-
-      for (const route of routes) {
-        const card = document.createElement("div");
-        card.className = "route-card";
-        const strong = document.createElement("strong");
-        strong.textContent = route.title || "";
-        const p = document.createElement("p");
-        p.textContent = route.desc || "";
-        card.append(strong, p);
-        container.appendChild(card);
-      }
-    }
-
-    function applyProjectConfig(config) {
-      PROJECT = { ...PROJECT, ...(config.project || {}) };
-      STORE_KEY = PROJECT.storageKey || "draftdrop_wall_v1";
-
-      document.title = PROJECT.pageTitle || `${PROJECT.mark} · ${PROJECT.title}`;
-      $("brandMark").textContent = PROJECT.mark || "DraftDrop";
-      $("brandTitle").textContent = PROJECT.title || "设计展示与评审墙";
-      $("brandSub").textContent = PROJECT.subtitle || "";
-      $("brandSub").hidden = !PROJECT.subtitle;
-      searchInputEl.placeholder = PROJECT.searchPlaceholder || "搜索标题 / 标签 / 评论关键词…";
-      $("drawerBtn").textContent = PROJECT.drawerButtonLabel || "需求 & 便签";
-      $("briefTabBtn").textContent = PROJECT.briefTabLabel || "项目需求";
-      sketchPadEl.placeholder = PROJECT.sketchPadPlaceholder || "边看稿件边记录构思与待办（自动本地保存）…";
-
-      COMMENT_TAGS = { ...DEFAULT_COMMENT_TAGS, ...(config.commentTags || {}) };
-
-      const rawCats = Array.isArray(config.categories) ? config.categories : [];
-      const hasAll = rawCats.some((c) => c.id === "all");
-      CATEGORIES = hasAll ? rawCats : [{ id: "all", label: "全部" }, ...rawCats];
-      CAT_LABELS = {};
-      CAT_TONES = {};
-      for (const c of CATEGORIES) {
-        if (c.id === "all") continue;
-        CAT_LABELS[c.id] = c.shortLabel || c.label;
-        if (c.tone) CAT_TONES[c.id] = c.tone;
-      }
-
-      ITEMS = Array.isArray(config.items) ? config.items.map((it) => ({
-        ...it,
-        tags: Array.isArray(it.tags) ? it.tags : []
-      })) : [];
-
-      renderBrief(config.brief);
-    }
-
-    /* Init */
-    async function bootstrap() {
-      try {
-        const res = await fetch("./wall.config.json", { cache: "no-cache" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const config = await res.json();
-        applyProjectConfig(config);
-      } catch (err) {
-        statusCountEl.textContent = "加载 wall.config.json 失败";
-        galleryEl.innerHTML = `<div class="empty-state">无法加载 <code>./wall.config.json</code>（${escapeHtml(err.message)}）。<br/>若直接通过 <code>file://</code> 打开，请改用本地服务：<code>npm run dev</code> 或 <code>npm run preview:static</code>。</div>`;
-        return;
-      }
-
-      loadState();
-      applyTheme();
-      sketchPadEl.value = state.sketchPad;
-      reviewerInputEl.value = state.reviewer;
-      document.querySelectorAll(".seg-btn").forEach((b) => {
-        b.classList.toggle("active", Number(b.dataset.cols) === state.cols);
-      });
-      renderFilters();
-      renderGallery();
-      renderSavedList();
-    }
-
-    bootstrap();
-  </script>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

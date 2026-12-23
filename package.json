@@ -1,15 +1,28 @@
 {
   "name": "draftdrop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "type": "module",
   "description": "Reusable design draft showcase, iteration wall, and spatial pin-comment review app deployable on Cloudflare Workers.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "deploy:dry-run": "wrangler deploy --dry-run",
-    "preview:static": "python3 -m http.server 8787 --directory public"
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply draftdrop-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply draftdrop-db --remote",
+    "preview:static": "python3 -m http.server 8787 --directory public",
+    "test:api": "node --test worker/test/api.test.mjs",
+    "cli:build": "npm --prefix packages/cli run build",
+    "cli:test": "npm --prefix packages/cli test",
+    "test": "npm run typecheck && npm run test:api && npm run cli:test"
+  },
+  "dependencies": {
+    "hono": "^4.11.0"
   },
   "devDependencies": {
+    "typescript": "^5.9.0",
     "wrangler": "^4.177.0"
   }
 }

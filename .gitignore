@@ -1,10 +1,13 @@
 # Dependencies
 node_modules/
+packages/*/dist/
+draftdrop-workspace/
 
 # Wrangler & Cloudflare local state
 .wrangler/
 .dev.vars
 .dev.vars.*
+.prod.vars
 worker-configuration.d.ts
 
 # macOS & Editor files

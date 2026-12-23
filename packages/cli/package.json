@@ -1,0 +1,25 @@
+{
+  "name": "@draftdrop/cli",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Local inbox scanner, sharp image crop/enhance/WebP tools, CLI, and Stdio MCP Server for DraftDrop.",
+  "bin": {
+    "draftdrop": "./dist/cli.js",
+    "draftdrop-mcp": "./dist/mcp.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/cli.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "sharp": "^0.34.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

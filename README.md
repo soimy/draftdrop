@@ -1,70 +1,123 @@
 # DraftDrop
 
-> 可复用的设计稿投递、演进展示与图上定位评论评审墙，原生支持一键部署到 Cloudflare Workers。
+> 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，全栈运行在 Cloudflare Workers Free 额度内。
 
-## 核心能力
+## 核心能力（Phase 1）
 
-- **响应式设计展示墙**：2 / 3 / 4 列密度切换、分类筛选、全文检索（标题 / 说明 / 标签 / 评论内容）、深浅画布与整墙黑白灰度检视。
-- **专业看图 Lightbox**：基于原生 `<dialog>` Top Layer，支持滚轮缩放与拖拽平移、白/灰/黑/网格底板切换、黑白结构检视（`G`）、45° 几何参考线（`R`）、缩略图胶片条、浏览器原生全屏（`F`）。
-- **图上定位点评（Spatial Pin Comments）**：点击图片任意坐标打标点（支持拖拽微调位置），区分 `🔧 待优化 / 👍 亮点 / 💡 建议 / ❓ 疑问` 标签，支持筛选、标记已处理、编辑与删除。
-- **设计说明 & 需求抽屉**：每张稿件可独立撰写并自动保存设计说明；侧滑抽屉内置项目需求红线、设计路线速查与自由草图便签。
-- **配置驱动 & 导入导出**：项目文案、分类、需求路线与稿件清单全部抽离至 [`public/wall.config.json`](public/wall.config.json)；支持 JSON 评审数据包备份/合并导入，以及一键导出 Markdown 评审报告。
-- **Cloudflare Workers 静态托管底座**：零构建步骤，开箱即用 `wrangler dev` / `wrangler deploy` 部署至全球边缘节点。
+- **多项目隔离与短链分享**：每个项目拥有独立 D1/R2 隔离空间与 8 位去混淆短链（`/p/<slug>`），首页 `/` 不暴露项目列表。
+- **默认 4 位 PIN 防爬虫门禁 & 邮箱申请**：所有项目默认需 4 位 PIN 访问，附限流与 `noindex`；无 PIN 访客可在同屏提交邮箱，Worker 通过 Cloudflare 原生 `send_email` 直投通知给作者（收件邮箱通过 `AUTHOR_EMAIL` 配置）。
+- **设计演进体系 & 板块独立链接**：
+  - 支持 `reference`（参考点子，多对一并可设置相关性标签）、`sketch`（草稿）、`draft`（初稿）、`revision`（修改）、`final`（完稿）五阶段与有向无环演进链。
+  - 主墙聚合「方案演进卡片（含底部迷你演进条）」+ 下方可折叠「发散草稿区」，支持独立板块直链分享：`/p/<slug>/tracks`、`/p/<slug>/sketches`、`/p/<slug>/references`、`/p/<slug>/stages`。
+- **专业看图 Lightbox 与 D1 持久化评审**：滚轮缩放/拖拽平移、白/灰/黑/网格底板、黑白结构检视（`G`）、45° 参考线（`R`）、原生全屏（`F`）、图上定位评论（`C`）、演进脉络跳转、左右并排/滑块对比、Markdown 与 JSON 一键导出。
+- **作品管理（作者模式）**：基于 API Key（Master Key + 分级 Key `admin / project:manage / project:upload`）认证，支持 1–5★ 打分、拖拽自定义排序、精选收藏、服务端强隔离隐藏、多选批量整理、网页拖拽与 `Cmd/Ctrl+V` 粘贴上传。
+- **本地 `inbox/` + CLI / MCP 工具链（`packages/cli`）**：基于 `sharp` 提供扫描、自动多草图切分/坐标裁切、手绘纸稿增强、WebP 优化、幂等归档与远程投递，视觉识别与初步描述直接复用调用方 Agent 能力。
+- **有效期与 Cloudflare Free 额度保护**：默认 30 天有效期 + 14 天宽限期，超期自动拦截外部访客；每日 Cron 自动释放过期项目 R2 空间并清理孤儿对象，内建 **7.0 GB 预警 / 8.5 GB 上传硬熔断**（严守 10 GB R2 Free 上限）。
 
 ## 目录结构
 
 ```text
 draftdrop/
-├── wrangler.jsonc          # Cloudflare Workers Static Assets 部署配置
-├── package.json            # 本地预览与部署脚本
-└── public/
-    ├── index.html          # 展示墙与评审交互主程序（配置驱动，零框架依赖）
-    ├── wall.config.json    # 项目元信息、需求抽屉、分类与稿件元数据（当前内置首批示例稿件）
-    └── assets/             # 展示稿件静态资源（sketches / renders / ref）
+├── AGENTS.md                     # AI Agent 协作约定与开发边界
+├── wrangler.jsonc                # Workers / Static Assets / D1 / R2 / Cron / send_email 配置
+├── worker/                       # Cloudflare Workers API（TypeScript + Hono）+ D1 迁移
+├── public/                       # 零框架原生静态前端（HTML / CSS / ES Modules）
+├── packages/cli/                 # 本地 inbox/sharp 工具、draftdrop CLI 与 draftdrop-mcp
+├── examples/demo-wall/           # 历史演示素材（可用 draftdrop import-demo 导入测试）
+└── docs/dev/                     # 阶段开发规划文档
 ```
 
 ## 快速开始
 
-### 1. 安装依赖并本地启动（推荐）
+### 1. 安装依赖与本地开发
 
 ```bash
 npm install
+npm --prefix packages/cli install
+npm run db:migrate:local
 npm run dev
-```
-
-或在无 Node/Wrangler 环境下直接起静态服务预览：
-
-```bash
-npm run preview:static
 # 访问 http://127.0.0.1:8787
 ```
 
-### 2. 部署到 Cloudflare Workers
-
-```bash
-npx wrangler login
-npm run deploy:dry-run   # 校验打包与配置
-npm run deploy           # 部署到 Cloudflare Workers
+本地密钥存放于 `.dev.vars`（已 `.gitignore`）：
+```env
+MASTER_API_KEY=dd_master_...
+SESSION_SECRET=...
 ```
 
-## 接入新设计项目
+### 2. 测试与类型检查
 
-1. 将你的设计稿放入 `public/assets/`（可按阶段分目录，如 `sketches/`、`iterations/`、`finals/`）。
-2. 编辑 [`public/wall.config.json`](public/wall.config.json)：
-   - 修改 `project`（品牌角标、标题、副标题、`storageKey`、导出文件名前缀）。
-   - 修改 `brief`（侧边抽屉中的需求红线与设计路线，如不需要可留空数组）。
-   - 修改 `categories` 与 `items`（指向 `public/assets/...` 中的图片）。
-3. 刷新预览并执行 `npm run deploy`。
+```bash
+npm test                 # Worker 类型检查 + Worker API 端到端测试 + CLI/MCP 单测
+npm run deploy:dry-run   # 校验打包与绑定配置
+```
 
-> 当前仓库中保留了首批真实 VI 设计探索稿作为开箱展示样本，后续迭代将替换为通用占位设计稿并支持多项目/在线投递。
+### 3. 生产部署（Cloudflare Workers）
 
-## 后续迭代路线图（Roadmap）
+```bash
+# 1. 远端 D1 建表迁移
+npm run db:migrate:remote
 
-- [ ] **通用化与多项目支持**：支持按项目/空间（Space / Project）切换，提供 CLI 或脚本自动扫描目录生成 `wall.config.json`（含自动读取图片尺寸）。
-- [ ] **示例素材通用化**：用内置开源/自绘占位设计稿替换当前演示样本。
-- [ ] **在线稿件投递（Drop）与版本演进（Evolution）**：接入 Cloudflare R2 存储稿件上传、版本历史链（v1 → v2 → v3）与分屏/滑块对比。
-- [ ] **多人实时协作评论**：接入 Cloudflare Workers API + D1（持久化说明、图上标点评论与点赞/收藏），保留纯静态 `localStorage` 降级模式。
-- [ ] **分享与访问控制**：支持评审链接权限（只读 / 可评论 / 投递口令）或 Cloudflare Access 集成。
+# 2. 写入生产密钥（切勿入库）
+npx wrangler secret put MASTER_API_KEY
+npx wrangler secret put SESSION_SECRET
+
+# 3. 部署 Worker 与自定义域名（wrangler.jsonc 已配置 draftdrop.nanoo.app）
+npm run deploy
+```
+
+> 如需更换接收访客 PIN 申请的作者邮箱：先在 Cloudflare Email Routing 验证新邮箱，再同步更新 `wrangler.jsonc` 中的 `vars.AUTHOR_EMAIL` 与 `send_email[0].allowed_destination_addresses` 并重新部署。
+
+## 本地 CLI 与 MCP 使用
+
+先构建本地工具包：
+
+```bash
+npm run cli:build
+```
+
+### CLI 示例
+
+```bash
+export DRAFTDROP_URL="https://draftdrop.nanoo.app"
+export DRAFTDROP_API_KEY="dd_k_..." # 或 MASTER_API_KEY
+export DRAFTDROP_WORKSPACE="$HOME/DraftDropWorkspace"
+
+# 扫描本地 inbox/
+node packages/cli/dist/cli.js inbox scan
+
+# 多手绘草图自动切分 + 纸绘增强
+node packages/cli/dist/cli.js image split "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --auto --enhance-sketch --trim
+
+# 上传稿件并关联父稿/参考图
+node packages/cli/dist/cli.js upload ./crop_01.webp --project <slug> --stage sketch --title "手绘构思 01" --desc "初步构思说明"
+
+# 归档本地原图与派生图（不丢失原图、不落盘密钥）
+node packages/cli/dist/cli.js inbox archive --project <slug> --originals "$DRAFTDROP_WORKSPACE/inbox/page01.jpg" --derived ./crop_01.webp
+
+# 导入自带演示项目
+node packages/cli/dist/cli.js import-demo --slug demo-zhixun --pin 2026
+```
+
+### MCP Server 配置（供 Claude / Antigravity / Cursor 调用）
+
+```json
+{
+  "mcpServers": {
+    "draftdrop": {
+      "command": "node",
+      "args": ["/Users/sym/Repo/draftdrop/packages/cli/dist/mcp.js"],
+      "env": {
+        "DRAFTDROP_URL": "https://draftdrop.nanoo.app",
+        "DRAFTDROP_API_KEY": "<your-api-key>",
+        "DRAFTDROP_WORKSPACE": "/path/to/your/draftdrop-workspace"
+      }
+    }
+  }
+}
+```
+
+暴露原子工具：`inbox_scan`、`image_crop_split`、`inbox_archive`、`project_list`、`project_create`、`draft_upload`、`draft_link`、`draft_manage`、`import_wall_config`。
 
 ## License
 
