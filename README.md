@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/landing-hero-dark.webp" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/landing-hero-light.webp" />
-    <img src="./docs/assets/landing-hero-dark.webp" alt="DraftDrop — 设计稿投递、演进与评审，一墙搞定" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="./public/brand/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./public/brand/hero-light.png" />
+    <img src="./public/brand/hero-light.png" alt="DraftDrop" width="560" />
   </picture>
 </p>
 
@@ -16,6 +16,14 @@
 </p>
 
 > 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，可 0 成本线上部署。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/landing-hero-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/landing-hero-light.webp" />
+    <img src="./docs/assets/landing-hero-dark.webp" alt="DraftDrop — 设计稿投递、演进与评审，一墙搞定" width="100%" />
+  </picture>
+</p>
 
 ## 核心能力
 
