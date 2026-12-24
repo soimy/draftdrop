@@ -8,7 +8,14 @@
 
 <h1 align="center">DraftDrop</h1>
 
-> 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，全栈运行在 Cloudflare Workers Free 额度内。
+<p align="center">
+  <a href="./package.json"><img src="https://img.shields.io/github/package-json/v/soimy/draftdrop?style=flat-square&label=version&color=16181c&labelColor=2b2f38" alt="Version" /></a>
+  <a href="https://workers.cloudflare.com/"><img src="https://img.shields.io/badge/Cloudflare-Workers%20%7C%20D1%20%7C%20R2-c42b2b?style=flat-square&logo=cloudflareworkers&logoColor=white&labelColor=16181c" alt="Cloudflare Workers" /></a>
+  <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Ready-16181c?style=flat-square&labelColor=2b2f38" alt="MCP Ready" /></a>
+  <a href="./public/"><img src="https://img.shields.io/badge/Frontend-Zero--Framework-16181c?style=flat-square&labelColor=2b2f38" alt="Zero Framework Frontend" /></a>
+</p>
+
+> 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，可 0 成本线上部署。
 
 ## 核心能力
 
