@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./public/brand/hero-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="./public/brand/hero-light.png" />
-    <img src="./public/brand/hero-light.png" alt="DraftDrop" width="840" />
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/landing-hero-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/landing-hero-light.webp" />
+    <img src="./docs/assets/landing-hero-dark.webp" alt="DraftDrop — 设计稿投递、演进与评审，一墙搞定" width="100%" />
   </picture>
 </p>
 
@@ -18,6 +18,14 @@
 > 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，可 0 成本线上部署。
 
 ## 核心能力
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/landing-features-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/landing-features-light.webp" />
+    <img src="./docs/assets/landing-features-dark.webp" alt="DraftDrop 核心工作流：演进脉络、并排对比与定位评审、Agent 直投" width="100%" />
+  </picture>
+</p>
 
 - **多项目隔离与短链分享**：每个项目拥有独立 D1/R2 隔离空间与 8 位去混淆短链（`/p/<slug>`），首页 `/` 不暴露项目列表。
 - **默认 4 位 PIN 防爬虫门禁 & 邮箱申请**：所有项目默认需 4 位 PIN 访问，附限流与 `noindex`；无 PIN 访客可在同屏提交邮箱，Worker 通过 Cloudflare 原生 `send_email` 直投通知给作者（收件邮箱通过 `AUTHOR_EMAIL` 配置）。
@@ -44,6 +52,7 @@ draftdrop/
 ├── packages/cli/                 # 本地目录扫描/inbox/sharp 工具、draftdrop CLI 与 draftdrop-mcp
 ├── skills/draftdrop/SKILL.md     # 面向 AI Agent 的设计稿直投 & 整理工作流指引
 ├── examples/demo-wall/           # 历史演示素材（可用 draftdrop import-demo 导入测试）
+├── docs/assets/                  # README 推广图与产品视觉（浅/深色 WebP）
 └── docs/dev/                     # 阶段开发规划文档（phase-1-plan / phase-1-handoff / phase-2-agent-workflow）
 ```
 
