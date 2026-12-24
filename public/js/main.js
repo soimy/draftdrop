@@ -106,8 +106,14 @@ async function loadAndRenderProject(slug) {
     state.batchMode = false;
 
     $("viewProject").hidden = false;
-    document.title = `${state.project.mark} · ${state.project.title} — DraftDrop`;
-    $("brandHomeLink").textContent = state.project.mark || "DraftDrop";
+    const rawMark = (state.project.mark || "").trim();
+    const isCustomMark = rawMark && rawMark.toLowerCase() !== "draftdrop";
+    document.title = `${isCustomMark ? rawMark : "DraftDrop"} · ${state.project.title} — DraftDrop`;
+    const projMarkEl = $("brandProjectMark");
+    if (projMarkEl) {
+      projMarkEl.textContent = isCustomMark ? rawMark : "";
+      projMarkEl.hidden = !isCustomMark;
+    }
     $("brandTitle").textContent = state.project.title;
     $("brandSub").textContent = state.project.subtitle || "";
     $("brandSub").hidden = !state.project.subtitle;
@@ -192,7 +198,10 @@ async function loadAndRenderProject(slug) {
     $("viewGate").hidden = false;
     $("viewGate").innerHTML = `
       <div class="gate-card">
-        <h1 class="gate-title">加载失败</h1>
+        <div class="gate-brand">
+          <span class="dd-mark-badge" aria-hidden="true"><span class="dd-logo-mark" style="--logo-size:22px"></span></span>
+          <h1 class="gate-title">加载失败</h1>
+        </div>
         <p class="gate-sub" id="gateErrorMsg"></p>
         <div class="controls" style="margin-top:8px;">
           <button id="gateRetryBtn" type="button" class="icon-btn primary">重新加载</button>

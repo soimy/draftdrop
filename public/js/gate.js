@@ -1,13 +1,30 @@
 import { api } from "./api.js";
 import { $, escapeHtml, formatDate, showToast } from "./utils.js";
 
+function isDefaultMark(mark) {
+  const m = String(mark || "").trim().toLowerCase();
+  return !m || m === "draftdrop";
+}
+
+function renderGateMark(mark) {
+  if (isDefaultMark(mark)) {
+    return `<span class="dd-mark-badge" aria-hidden="true"><span class="dd-logo-mark" style="--logo-size:22px"></span></span>`;
+  }
+  return `<span class="brand-mark">${escapeHtml(mark)}</span>`;
+}
+
+function renderGateColophon(mark) {
+  if (isDefaultMark(mark)) return "";
+  return `<a href="/" class="gate-colophon" aria-label="Powered by DraftDrop"><span class="dd-logo-wide" style="--logo-h:16px" aria-hidden="true"></span></a>`;
+}
+
 export function renderPinGate({ slug, projectMeta, requestedPath, onUnlocked, onOpenAuthorLogin }) {
   const root = $("viewGate");
   root.hidden = false;
   root.innerHTML = `
     <div class="gate-card">
       <div class="gate-brand">
-        <span class="brand-mark">${escapeHtml(projectMeta?.mark || "DraftDrop")}</span>
+        ${renderGateMark(projectMeta?.mark)}
         <div>
           <h1 class="gate-title">${escapeHtml(projectMeta?.title || "受保护的设计项目")}</h1>
           ${projectMeta?.subtitle ? `<p class="gate-sub">${escapeHtml(projectMeta.subtitle)}</p>` : ""}
@@ -57,6 +74,7 @@ export function renderPinGate({ slug, projectMeta, requestedPath, onUnlocked, on
         </div>
       </form>
     </div>
+    ${renderGateColophon(projectMeta?.mark)}
   `;
 
   const inputs = [...root.querySelectorAll(".pin-digit")];
@@ -185,7 +203,7 @@ export function renderExpiredGate({ projectMeta, onOpenAuthorLogin }) {
   root.innerHTML = `
     <div class="gate-card">
       <div class="gate-brand">
-        <span class="brand-mark">${escapeHtml(projectMeta?.mark || "DraftDrop")}</span>
+        ${renderGateMark(projectMeta?.mark)}
         <div>
           <h1 class="gate-title">${escapeHtml(projectMeta?.title || "分享链接已过期")}</h1>
           <p class="gate-sub">该项目对外分享已于 ${projectMeta?.expiresAt ? formatDate(projectMeta.expiresAt) : "此前"} 到期</p>
@@ -197,6 +215,7 @@ export function renderExpiredGate({ projectMeta, onOpenAuthorLogin }) {
         <button id="expiredAuthorBtn" type="button" class="icon-btn primary">作者登录续期</button>
       </div>
     </div>
+    ${renderGateColophon(projectMeta?.mark)}
   `;
   $("expiredAuthorBtn").addEventListener("click", onOpenAuthorLogin);
 }
@@ -207,9 +226,9 @@ export function renderNotFoundGate({ slug, onOpenAuthorLogin }) {
   root.innerHTML = `
     <div class="gate-card">
       <div class="gate-brand">
-        <span class="brand-mark">DraftDrop</span>
-        <h1 class="gate-title">找不到项目</h1>
+        <span class="dd-logo-wide" style="--logo-h:38px" role="img" aria-label="DraftDrop"></span>
       </div>
+      <h1 class="gate-title">找不到项目</h1>
       <p class="gate-sub">链接 <code>/p/${escapeHtml(slug)}</code> 对应的项目不存在或已被清理。</p>
       <div class="gate-footer-links">
         <a href="/" class="link-btn">返回首页</a>

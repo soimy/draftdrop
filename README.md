@@ -1,4 +1,12 @@
-# DraftDrop
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/brand/hero-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./public/brand/hero-light.png" />
+    <img src="./public/brand/hero-light.png" alt="DraftDrop" width="840" />
+  </picture>
+</p>
+
+<h1 align="center">DraftDrop</h1>
 
 > 面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具，全栈运行在 Cloudflare Workers Free 额度内。
 
@@ -22,6 +30,10 @@ draftdrop/
 ├── wrangler.jsonc                # Workers / Static Assets / D1 / R2 / Cron / send_email 配置
 ├── worker/                       # Cloudflare Workers API（TypeScript + Hono）+ D1 迁移
 ├── public/                       # 零框架原生静态前端（HTML / CSS / ES Modules）
+│   ├── brand/                    # 已部署 VI 矢量标志（含反白版）与 Hero/OG 横幅
+│   ├── favicon.svg / .ico        # 自适应浅/深色 Favicon 与传统图标回退
+│   └── apple-touch-icon / icon-* # iOS 主屏与 Web App Manifest 图标
+├── design/                       # VI 原始母版文件（AI / SVG / PNG）
 ├── packages/cli/                 # 本地目录扫描/inbox/sharp 工具、draftdrop CLI 与 draftdrop-mcp
 ├── skills/draftdrop/SKILL.md     # 面向 AI Agent 的设计稿直投 & 整理工作流指引
 ├── examples/demo-wall/           # 历史演示素材（可用 draftdrop import-demo 导入测试）

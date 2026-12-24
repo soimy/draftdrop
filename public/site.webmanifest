@@ -1,0 +1,27 @@
+{
+  "name": "DraftDrop",
+  "short_name": "DraftDrop",
+  "description": "面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f3f0",
+  "theme_color": "#16181c",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

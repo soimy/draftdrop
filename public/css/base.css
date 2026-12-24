@@ -297,6 +297,193 @@ dialog.modal::backdrop {
   font-weight: 700;
 }
 
+.modal-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Brand VI Marks (CSS mask keeps single-color vectors adaptive to light/dark themes) */
+.dd-logo-mark,
+.dd-logo-wide {
+  display: inline-block;
+  background-color: currentColor;
+  flex-shrink: 0;
+  forced-color-adjust: none;
+}
+
+.dd-logo-mark {
+  width: var(--logo-size, 28px);
+  height: var(--logo-size, 28px);
+  mask: url("/brand/logo-mark.svg") no-repeat center / contain;
+}
+
+.dd-logo-wide {
+  height: var(--logo-h, 36px);
+  aspect-ratio: 121.25 / 56.5;
+  width: auto;
+  mask: url("/brand/logo-wide.svg") no-repeat center / contain;
+}
+
+.dd-mark-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.dd-mark-badge.sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.dd-home-link {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+
+.dd-home-link:hover {
+  opacity: 0.85;
+  transform: translateY(-0.5px);
+}
+
+.boot-shell {
+  gap: 14px;
+}
+
+.boot-mark {
+  color: var(--text);
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boot-mark {
+    animation: dd-boot-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes dd-boot-pulse {
+  0%, 100% { opacity: 0.42; transform: translateY(0); }
+  50% { opacity: 0.92; transform: translateY(-2px); }
+}
+
+/* Home Hero Card */
+.gate-card.hero-card {
+  width: min(468px, 100%);
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.hero-stage {
+  position: relative;
+  padding: 36px 28px 30px;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--text), transparent 94%) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--text), transparent 94%) 1px, transparent 1px);
+  background-size: 28px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hero-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--accent), transparent 80%) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.5px), color-mix(in oklab, var(--accent), transparent 80%) 50%, transparent calc(50% + 0.5px));
+  pointer-events: none;
+}
+
+.hero-logo-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border: 1px dashed color-mix(in oklab, var(--text), transparent 82%);
+  background: color-mix(in oklab, var(--surface), transparent 16%);
+  border-radius: 6px;
+}
+
+.hero-pin-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in oklab, var(--accent), transparent 72%);
+}
+
+.hero-body {
+  padding: 22px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.hero-heading {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gate-colophon {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-decoration: none;
+  opacity: 0.78;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.gate-colophon:hover {
+  opacity: 1;
+  color: var(--text-secondary);
+}
+
+.site-footer {
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: center;
+}
+
+.site-footer-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  opacity: 0.72;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.site-footer-link:hover {
+  opacity: 1;
+  color: var(--text);
+}
+
 .modal-body {
   padding: 16px 18px;
   overflow-y: auto;

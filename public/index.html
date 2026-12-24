@@ -14,6 +14,23 @@
     } catch (_) {}
   </script>
   <title>DraftDrop · 设计稿投递与演进评审</title>
+  <meta name="description" content="面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具。" />
+  <meta name="theme-color" content="#f3f3f0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="preload" as="image" href="/brand/logo-mark.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="DraftDrop · 设计稿投递与演进评审" />
+  <meta property="og:description" content="面向设计师与 AI Agent 的轻量设计稿投递、演进展示与图上定位评审工具。" />
+  <meta property="og:image" content="/brand/hero-light.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="DraftDrop · 设计稿投递与演进评审" />
+  <meta name="twitter:image" content="/brand/hero-light.png" />
   <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/wall.css" />
   <link rel="stylesheet" href="/css/lightbox.css" />
@@ -30,7 +47,8 @@
 </head>
 <body>
   <!-- View 0: Initial Loading State -->
-  <div id="viewBoot" class="center-shell" role="status">
+  <div id="viewBoot" class="center-shell boot-shell" role="status">
+    <span class="dd-logo-mark boot-mark" style="--logo-size:44px" aria-hidden="true"></span>
     <p class="gate-sub">正在加载项目…</p>
   </div>
 
@@ -46,7 +64,10 @@
       <div class="topbar-inner">
         <div class="topbar-row">
           <div class="brand">
-            <a id="brandHomeLink" href="/" class="brand-mark" title="返回工作台">DraftDrop</a>
+            <a id="brandHomeLink" href="/" class="dd-mark-badge dd-home-link" aria-label="返回 DraftDrop 工作台" title="返回 DraftDrop 工作台">
+              <span class="dd-logo-mark" style="--logo-size:22px" aria-hidden="true"></span>
+            </a>
+            <span id="brandProjectMark" class="brand-mark" hidden></span>
             <h1 class="brand-title">
               <span id="brandTitle">设计展示墙</span>
               <span id="brandSub" class="brand-sub"></span>
@@ -132,6 +153,11 @@
       </div>
 
       <div id="wallContent"></div>
+      <footer class="site-footer">
+        <a href="/" class="site-footer-link" title="返回 DraftDrop">
+          <span class="dd-logo-wide" style="--logo-h:20px" role="img" aria-label="DraftDrop"></span>
+        </a>
+      </footer>
     </main>
   </div>
 
@@ -328,7 +354,10 @@
   <!-- Shared Modal Dialogs -->
   <dialog id="authorLoginDialog" class="modal" closedby="any" aria-labelledby="authorLoginTitle">
     <div class="modal-head">
-      <h2 id="authorLoginTitle">作者 / Agent 认证</h2>
+      <div class="modal-title-group">
+        <span class="dd-logo-mark" style="--logo-size:20px" aria-hidden="true"></span>
+        <h2 id="authorLoginTitle">作者 / Agent 认证</h2>
+      </div>
       <button type="button" class="icon-btn sm" data-close-dialog>✕</button>
     </div>
     <form id="authorLoginForm" class="modal-body" novalidate>

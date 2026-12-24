@@ -11,6 +11,11 @@ import {
   showToast,
 } from "./utils.js";
 
+function isDefaultMark(mark) {
+  const m = String(mark || "").trim().toLowerCase();
+  return !m || m === "draftdrop";
+}
+
 export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged }) {
   const root = $("viewHome");
   root.hidden = false;
@@ -18,27 +23,32 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
   if (!state.auth.authenticated || state.auth.scope !== "admin") {
     root.innerHTML = `
       <div class="center-shell">
-        <div class="gate-card">
-          <div class="gate-brand">
-            <span class="brand-mark">DraftDrop</span>
-            <div>
+        <div class="gate-card hero-card">
+          <div class="hero-stage">
+            <div class="hero-logo-frame">
+              <span class="dd-logo-wide" style="--logo-h:76px" role="img" aria-label="DraftDrop"></span>
+              <span class="hero-pin-dot" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="hero-body">
+            <div class="hero-heading">
               <h1 class="gate-title">设计稿投递与演进评审</h1>
               <p class="gate-sub">轻量多项目设计墙 · 默认 PIN 防爬虫保护</p>
             </div>
-          </div>
 
-          <form id="jumpProjectForm" style="display:flex;flex-direction:column;gap:10px;" novalidate>
-            <div class="field">
-              <label for="jumpSlugInput">输入项目短码或链接直达</label>
-              <input id="jumpSlugInput" class="input" type="text" required placeholder="例如：k7m9x2qp 或 /p/k7m9x2qp/sketches" />
+            <form id="jumpProjectForm" style="display:flex;flex-direction:column;gap:10px;" novalidate>
+              <div class="field">
+                <label for="jumpSlugInput">输入项目短码或链接直达</label>
+                <input id="jumpSlugInput" class="input" type="text" required placeholder="例如：k7m9x2qp 或 /p/k7m9x2qp/sketches" />
+              </div>
+              <button type="submit" class="icon-btn primary" style="height:38px;">打开项目</button>
+            </form>
+
+            <div class="gate-divider"></div>
+            <div class="gate-footer-links">
+              <span>创作者 / Agent 管理入口</span>
+              <button id="homeAuthorBtn" type="button" class="icon-btn sm">🔑 作者登录</button>
             </div>
-            <button type="submit" class="icon-btn primary" style="height:38px;">打开项目</button>
-          </form>
-
-          <div class="gate-divider"></div>
-          <div class="gate-footer-links">
-            <span>创作者 / Agent 管理入口</span>
-            <button id="homeAuthorBtn" type="button" class="icon-btn sm">🔑 作者登录</button>
           </div>
         </div>
       </div>
@@ -77,7 +87,7 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
     <div class="dash-wrap">
       <header class="dash-header">
         <div class="brand">
-          <span class="brand-mark">DraftDrop</span>
+          <span class="dd-logo-wide" style="--logo-h:40px" role="img" aria-label="DraftDrop"></span>
           <div>
             <h1 class="brand-title">项目管理台</h1>
             <span class="brand-sub">共 ${state.projects.length} 个独立隔离项目</span>
@@ -134,7 +144,11 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
         <div class="proj-card-head">
           <div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-              <span class="brand-mark" style="height:22px;font-size:11px;padding:0 7px;">${escapeHtml(p.mark)}</span>
+              ${
+                isDefaultMark(p.mark)
+                  ? `<span class="dd-mark-badge sm" aria-hidden="true"><span class="dd-logo-mark" style="--logo-size:17px"></span></span>`
+                  : `<span class="brand-mark" style="height:22px;font-size:11px;padding:0 7px;">${escapeHtml(p.mark)}</span>`
+              }
               <h2 class="proj-card-title">${escapeHtml(p.title)}</h2>
             </div>
             <div class="field-hint">${escapeHtml(p.subtitle || `/p/${p.slug}`)}</div>
