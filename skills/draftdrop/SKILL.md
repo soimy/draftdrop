@@ -36,7 +36,8 @@ npm --prefix <draftdrop-repo>/packages/cli run build
 运行 `draftdrop doctor`（或 MCP `env_doctor`）一次性检查 Node 版本、`.draftdrop.json` 合法性、`DRAFTDROP_URL` 连通性以及 `DRAFTDROP_API_KEY` 鉴权状态与权限范围（`kind` / `scope` / `projectId`）。
 
 - **严禁回显或落盘密钥**：绝不在聊天中打印明文 Key，也绝不把 Key 写入 `.draftdrop.json`、`manifest.json` 或仓库文件。
-- 如果 `apiKeyPresent: false` 或鉴权失败：提示用户在自己的终端环境或 `allkey` 中配置 `DRAFTDROP_API_KEY`（或在项目管理台签发 `project:upload` / `admin` Key），**不要让用户在聊天中粘贴明文 Key**；环境未就绪前可先完成 Step 1 的只读目录扫描。
+- 如果 `baseUrlSource: "unset"`：CLI 不再内置默认域名；请用户提供其自部署的 DraftDrop URL（如 `*.workers.dev`、自定义域名或国内 ESA 域名）并通过 `DRAFTDROP_URL` 或 `draftdrop init --url <url>` 设置。若用户尚未部署后端，引导参考 `skills/draftdrop-deploy/SKILL.md`。
+- 如果 `apiKeyPresent: false` 或鉴权失败：提示用户在自己的终端环境配置 `DRAFTDROP_API_KEY`（或在项目管理台签发 `project:upload` / `admin` Key），**不要让用户在聊天中粘贴明文 Key**；环境未就绪前可先完成 Step 1 的只读目录扫描。
 
 ---
 

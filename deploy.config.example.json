@@ -1,0 +1,11 @@
+{
+  "workerName": "draftdrop",
+  "d1Name": "draftdrop-db",
+  "d1Id": "",
+  "r2BucketName": "draftdrop-media",
+  "domains": [],
+  "authorEmail": "",
+  "senderEmail": "",
+  "appOrigin": "",
+  "mediaCdnOrigin": ""
+}

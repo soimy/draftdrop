@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "types": ["./worker-configuration.d.ts"]
+    "types": ["./.cloudflare/types/index.d.ts"]
   },
-  "include": ["worker/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["worker/**/*.ts", ".cloudflare/types/index.d.ts"]
 }

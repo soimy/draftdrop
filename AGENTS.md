@@ -29,7 +29,7 @@ DraftDrop 是面向设计师与 AI Agent 的**轻量设计稿投递、演进展�
 ## 3. 安全与信任边界（不可妥协）
 
 1. **零明文密钥入库**：
-   - `MASTER_API_KEY`、`SESSION_SECRET` 等敏感凭证只通过 `wrangler secret put`（生产）或 `.dev.vars`（本地，已 `.gitignore`）注入。
+   - `MASTER_API_KEY`、`SESSION_SECRET` 等敏感凭证只通过 `cf deploy --secrets-file .prod.vars` / `cf workers secrets update`（生产，`.prod.vars` 权限 `0600`）或 `.dev.vars`（本地）注入，两者均已 `.gitignore`。
    - D1 `api_keys` 表仅保存 SHA-256 哈希，校验使用常量时间比对（Web Crypto `timingSafeEqual`）。
 2. **服务端强制隔离（绝不信任前端）**：
    - 项目间所有 D1 查询与 R2 键前缀（`p/<project_id>/`）必须严格隔离。
@@ -45,8 +45,8 @@ DraftDrop 是面向设计师与 AI Agent 的**轻量设计稿投递、演进展�
 
 ## 4. Cloudflare 平台与 Free 额度边界
 
-1. **绑定类型同步**：修改 `wrangler.jsonc` 中的任何绑定后，必须运行 `npx wrangler types` 保持类型一致，禁止手写漂移的 `Env` 接口。
-2. **可观测性默认开启**：保持 `wrangler.jsonc` 中 `observability.enabled = true` 与 `observability.traces.enabled = true`，日志使用结构化 JSON 且绝不打印 API Key、Cookie 或 PIN。
+1. **绑定类型同步**：修改 `cloudflare.config.ts` 或 `deploy.local.json` 中的任何绑定后，必须运行 `npm run cf-typegen`（`cf workers types`）保持类型一致，禁止手写漂移的 `Env` 接口。
+2. **可观测性默认开启**：保持 `cloudflare.config.ts` 中 `observability.enabled = true` 与 `observability.traces.enabled = true`，日志使用结构化 JSON 且绝不打印 API Key、Cookie 或 PIN。
 3. **存储安全水位**：
    - R2 Free 额度上限为 10 GB-month；默认保留 **7.0 GB 预警 / 8.5 GB 上传硬熔断** 护栏，未经明确授权不得移除或调高超过 9.0 GB。
    - 上传与删除必须原子维护 `projects.storage_bytes`，图片上传默认走 WebP 优化（允许显式保留原图开关）并控制单文件上限（≤ 20 MB）。
@@ -60,6 +60,6 @@ DraftDrop 是面向设计师与 AI Agent 的**轻量设计稿投递、演进展�
 - **D1 变更只增不改**：数据库 Schema 演进必须通过新增 `worker/migrations/NNNN_*.sql` 实现，不直接篡改已部署的旧迁移文件。
 - **提交前必须验证（证据先于结论）**：
   - 后端改动：运行 TypeScript 类型检查 + 相关逻辑测试 + `npm run deploy:dry-run`。
-  - 前端改动：在本地 `wrangler dev` 实测作者模式与访客模式（含 PIN 门禁、板块直链与 Lightbox）。
+  - 前端改动：在本地 `npm run dev`（`cf dev`）实测作者模式与访客模式（含 PIN 门禁、板块直链与 Lightbox）。
   - CLI/MCP 改动：运行图像裁切/去重/归档自测，确保本地文件操作幂等且不损原图。
 - **遇到限制显式注释**：若采用有明确上限的简化方案，必须在代码中标注 `// shortcut: <限制>, <何时升级>`。

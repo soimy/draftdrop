@@ -5,6 +5,7 @@ export interface AccessRequestEmailParams {
   requesterEmail: string;
   note: string;
   requestedPath: string;
+  requestOrigin?: string;
 }
 
 function escapeHtml(text: string): string {
@@ -25,11 +26,19 @@ export async function sendAccessRequestEmail(
     return { sent: false, error: "email_binding_not_configured" };
   }
 
-  const origin = (env.APP_ORIGIN || "https://draftdrop.nanoapp.cn").replace(/\/+$/, "");
+  const origin = (env.APP_ORIGIN || params.requestOrigin || "").replace(/\/+$/, "");
   const cleanPath = params.requestedPath.startsWith("/p/")
     ? params.requestedPath
     : `/p/${params.projectSlug}`;
-  const shareUrl = `${origin}${cleanPath}`;
+  const shareUrl = origin ? `${origin}${cleanPath}` : cleanPath;
+  if (!origin) {
+    console.warn(
+      JSON.stringify({
+        event: "email_missing_origin",
+        projectSlug: params.projectSlug,
+      }),
+    );
+  }
 
   const replySubject = encodeURIComponent(`[DraftDrop] ${params.projectTitle} 访问码`);
   const replyBody = encodeURIComponent(

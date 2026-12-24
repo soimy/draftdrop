@@ -3,7 +3,6 @@ import { prepareForUpload } from "./image.js";
 import { loadProjectConfig, type ProjectConfig } from "./inbox.js";
 
 export const CLI_VERSION = "0.2.0";
-export const DEFAULT_BASE_URL = "https://draftdrop.nanoo.app";
 
 export type Stage = "reference" | "sketch" | "draft" | "revision" | "final";
 export type RelationType = "evolved_from" | "inspired_by";
@@ -15,14 +14,24 @@ export interface ClientConfig {
 
 export class DraftDropClient {
   readonly baseUrl: string;
+  readonly hasBaseUrl: boolean;
   readonly hasApiKey: boolean;
   private readonly apiKey: string;
 
   constructor(cfg: ClientConfig = {}) {
-    const rawUrl = cfg.baseUrl?.trim() || process.env.DRAFTDROP_URL?.trim() || DEFAULT_BASE_URL;
+    const rawUrl = cfg.baseUrl?.trim() || process.env.DRAFTDROP_URL?.trim() || "";
     this.baseUrl = rawUrl.replace(/\/+$/, "");
+    this.hasBaseUrl = this.baseUrl.length > 0;
     this.apiKey = (cfg.apiKey || process.env.DRAFTDROP_API_KEY || "").trim();
     this.hasApiKey = this.apiKey.length > 0;
+  }
+
+  private assertBaseUrl() {
+    if (!this.hasBaseUrl) {
+      throw new Error(
+        "DRAFTDROP_URL is required (pass --url <your-worker-url>, set DRAFTDROP_URL, or run 'draftdrop init --url <your-worker-url>')",
+      );
+    }
   }
 
   private assertKey() {
@@ -32,6 +41,7 @@ export class DraftDropClient {
   }
 
   private async request<T>(method: string, route: string, body?: unknown): Promise<T> {
+    this.assertBaseUrl();
     this.assertKey();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
@@ -190,6 +200,9 @@ export class DraftDropClient {
     service?: string;
     error?: string;
   }> {
+    if (!this.hasBaseUrl) {
+      return { reachable: false, error: "DRAFTDROP_URL is not set" };
+    }
     try {
       const res = await fetch(`${this.baseUrl}/api/health`, {
         method: "GET",
@@ -233,6 +246,9 @@ export class DraftDropClient {
     projectId?: string | null;
     error?: string;
   }> {
+    if (!this.hasBaseUrl) {
+      return { authenticated: false, error: "DRAFTDROP_URL is not set" };
+    }
     if (!this.hasApiKey) {
       return { authenticated: false, error: "DRAFTDROP_API_KEY is not set" };
     }
@@ -275,8 +291,8 @@ export interface DoctorReport {
   cliVersion: string;
   nodeVersion: string;
   cwd: string;
-  baseUrl: string;
-  baseUrlSource: "flag" | "env" | "project-config" | "default";
+  baseUrl: string | null;
+  baseUrlSource: "flag" | "env" | "project-config" | "unset";
   apiKeyPresent: boolean;
   projectConfig: { path: string; config: ProjectConfig } | null;
   projectConfigError: string | null;
@@ -312,8 +328,8 @@ export async function runDoctor(opts: {
     projectConfigError = err instanceof Error ? err.message : String(err);
   }
 
-  let baseUrlSource: DoctorReport["baseUrlSource"] = "default";
-  let resolvedUrl = DEFAULT_BASE_URL;
+  let baseUrlSource: DoctorReport["baseUrlSource"] = "unset";
+  let resolvedUrl = "";
   if (opts.baseUrl?.trim()) {
     resolvedUrl = opts.baseUrl.trim();
     baseUrlSource = "flag";
@@ -330,25 +346,36 @@ export async function runDoctor(opts: {
   let remoteHealth: DoctorReport["remoteHealth"] = null;
   let auth: DoctorReport["auth"] = null;
 
-  if (!offline) {
+  if (!offline && client.hasBaseUrl) {
     remoteHealth = await client.checkHealth();
     if (remoteHealth.reachable) {
       auth = await client.checkAuth();
     } else if (!client.hasApiKey) {
       auth = { authenticated: false, error: "DRAFTDROP_API_KEY is not set" };
     }
+  } else if (!offline && !client.hasBaseUrl) {
+    remoteHealth = { reachable: false, error: "DRAFTDROP_URL is not set" };
+    auth = {
+      authenticated: false,
+      error: client.hasApiKey ? "DRAFTDROP_URL is not set" : "DRAFTDROP_URL and DRAFTDROP_API_KEY are not set",
+    };
   }
 
   const nextSteps: string[] = [];
   if (projectConfigError) {
     nextSteps.push(`Fix or remove invalid .draftdrop.json: ${projectConfigError}`);
   }
+  if (!client.hasBaseUrl) {
+    nextSteps.push(
+      "Set DRAFTDROP_URL, pass --url <your-worker-url>, or bind baseUrl via 'draftdrop init --url <your-worker-url>'.",
+    );
+  }
   if (!client.hasApiKey) {
     nextSteps.push(
       "Set DRAFTDROP_API_KEY in your shell environment (or secret manager); never store keys in .draftdrop.json.",
     );
   }
-  if (!offline && remoteHealth && !remoteHealth.reachable) {
+  if (!offline && client.hasBaseUrl && remoteHealth && !remoteHealth.reachable) {
     nextSteps.push(`Verify DRAFTDROP_URL (${client.baseUrl}) is reachable over HTTPS.`);
   }
   if (!offline && remoteHealth?.reachable && client.hasApiKey && auth && !auth.authenticated) {
@@ -357,13 +384,13 @@ export async function runDoctor(opts: {
 
   const ready =
     !projectConfigError &&
-    (offline ? client.hasApiKey : Boolean(remoteHealth?.reachable && auth?.authenticated));
+    (offline ? client.hasApiKey : Boolean(client.hasBaseUrl && remoteHealth?.reachable && auth?.authenticated));
 
   return {
     cliVersion: CLI_VERSION,
     nodeVersion: process.version,
     cwd,
-    baseUrl: client.baseUrl,
+    baseUrl: client.hasBaseUrl ? client.baseUrl : null,
     baseUrlSource,
     apiKeyPresent: client.hasApiKey,
     projectConfig,

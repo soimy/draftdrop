@@ -1,7 +1,7 @@
 # DraftDrop Phase 1 Handoff
 
 > 更新日期：2026-12-23  
-> 当前状态：**Phase 1（M1–M4）全部完成并部署上线至 `https://draftdrop.nanoo.app`**  
+> 状态：**Phase 1（M1–M4）全部完成并已部署上线**（具体域名、资源 ID 与账号信息已脱敏，真实部署配置存放于 `.gitignore` 忽略的 `deploy.local.json`）  
 > 关联文档：[phase-1-plan.md](./phase-1-plan.md)、[AGENTS.md](../../AGENTS.md)、[README.md](../../README.md)
 
 ---
@@ -33,18 +33,17 @@
 
 ---
 
-## 2. 线上云端基础设施清单（Cloudflare）
+## 2. 线上云端基础设施清单（已脱敏）
 
 | 资源 | 标识 / 配置 | 状态 |
 | --- | --- | --- |
-| **Account** | `Soimy@163.com's Account` (`db2cba8225e67f8b417f3037c5730fbd`) | Active |
-| **Zone (`nanoo.app`)** | `3acbb6aef39c7e00bfa978edc81419c9`（NS: `arturo.ns.cloudflare.com`, `carioca.ns.cloudflare.com`） | Active |
-| **Worker** | `draftdrop` · Custom Domain `https://draftdrop.nanoo.app` · Cron `0 3 * * *` | Deployed |
-| **D1 Database** | `draftdrop-db` (`6b0e9d03-895e-4c06-a6ab-39698f209ae2`, APAC) · `0001_init.sql` 已迁移 | Ready |
+| **Account** | `<your-cloudflare-account>` | Active |
+| **Zone (`<example.com>`)** | `<your-zone-id>` | Active |
+| **Worker** | `draftdrop` · Custom Domain `https://<draftdrop.example.com>` · Cron `0 3 * * *` | Deployed |
+| **D1 Database** | `draftdrop-db` (`<your-d1-database-id>`, APAC) · `0001_init.sql` 已迁移 | Ready |
 | **R2 Bucket** | `draftdrop-media` (APAC, Standard, 10 GB Free) | Ready |
-| **Email Sending** | 已启用 `nanoo.app`（SPF/DKIM/DMARC/Bounce 自动配置）；已验证收件人 `cidstudio@gmail.com` | Enabled |
+| **Email Sending** | 已启用 `<example.com>`（SPF/DKIM/DMARC/Bounce 自动配置）；已验证收件人 `<author@example.com>` | Enabled |
 | **Worker Secrets** | `MASTER_API_KEY`、`SESSION_SECRET`（线上已写入；本地备份在 `.prod.vars`，开发在 `.dev.vars`，均已 `.gitignore`） | Configured |
-| **共存子域 DNS** | `stock.nanoo.app`（Pages 代理）、`atlasify.nanoo.app`（GitHub Pages DNS-only）、`dingtalk-channel.nanoo.app`（Vercel China DNS-only）；旧 `nanoo.app` / `www.nanoo.app` 失效 `A` 记录已清理 | Clean |
 
 ---
 
@@ -56,13 +55,13 @@
   - `npm run cli:test`（`packages/cli/test/cli.test.mjs`）：覆盖 `sharp` 自动多草图切分/裁切/增强/WebP 缩略图、`inbox` 幂等归档零密钥泄漏、`draftdrop-mcp` Stdio 协议与 9 工具清单
 - CLI `import-demo` 端到端实测通过（本地导入 40 件演示稿 + 11 条演进/参考关联）。
 - 浏览器实测通过（首页无泄露、草稿区直链 PIN 门禁与邮箱申请页、隐藏稿过滤、演进墙与发散草稿区、Lightbox 演进链/参考标签/左右与滑块对比、参考反查、阶段看板）。
-- 线上 `https://draftdrop.nanoo.app` HTTPS 冒烟通过（`/api/health`、`robots.txt`、`noindex`、未授权 `403`、`MASTER_API_KEY` 鉴权 `200`）。
+- 线上 HTTPS 冒烟通过（`/api/health`、`robots.txt`、`noindex`、未授权 `403`、`MASTER_API_KEY` 鉴权 `200`）。
 
 ---
 
 ## 4. 新会话续接注意事项 & 待实测/迭代项
 
-1. **真实发信首次验收**：尚未向生产 `cidstudio@gmail.com` 实发一封访客申请邮件；上线建第一个真实项目后，在无痕窗口点一次「没有访问码？向作者申请」即可完成真实投递验证。
+1. **真实发信首次验收**：尚未向生产作者邮箱实发一封访客申请邮件；上线建第一个真实项目后，在无痕窗口点一次「没有访问码？向作者申请」即可完成真实投递验证。
 2. **线上导入 Demo（可选）**：如想先在线上体验完整演进墙，可执行 `README.md` 中的 `import-demo` 命令。
 3. **本机 MCP 注册**：可在你的 Agent 客户端按 `README.md` 配置 `packages/cli/dist/mcp.js`（配合在项目管理台签发的 `project:upload` 或 `admin` Key）。
 4. **已知简化（已按规范标注 `// shortcut:`）**：

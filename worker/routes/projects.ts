@@ -516,6 +516,7 @@ projectRoutes.post("/:slug/access-request", async (c) => {
     requesterEmail: email,
     note,
     requestedPath,
+    requestOrigin: new URL(c.req.url).origin,
   });
 
   if (mailRes.sent) {

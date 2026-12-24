@@ -78,7 +78,7 @@ Project config (.draftdrop.json, non-secret metadata only):
   API keys are NEVER read from or written to .draftdrop.json.
 
 Global options / env vars:
-  --url <baseUrl>       (env: DRAFTDROP_URL, default: https://draftdrop.nanoo.app)
+  --url <baseUrl>       (env: DRAFTDROP_URL, required for remote commands unless set in .draftdrop.json)
   --api-key <key>       (env: DRAFTDROP_API_KEY)
   --workspace <dir>     (env: DRAFTDROP_WORKSPACE, default: ./draftdrop-workspace)
 `);

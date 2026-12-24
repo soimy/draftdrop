@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import crypto from "node:crypto";
 
 const PORT = 8799;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -47,12 +48,12 @@ async function waitForHealth(timeoutMs = 25000) {
     }
     await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error("wrangler dev did not become healthy in time");
+  throw new Error("cf dev did not become healthy in time");
 }
 
-function runSyncCmd(cmd, args) {
+function runSyncCmd(cmd, args, env = process.env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: "pipe", env: { ...process.env, CI: "true" } });
+    const child = spawn(cmd, args, { stdio: "pipe", env: { ...env, CI: "true" } });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
@@ -66,23 +67,51 @@ function runSyncCmd(cmd, args) {
 test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
   const masterKey = readMasterKey();
   const persistDir = fs.mkdtempSync(path.join(os.tmpdir(), "draftdrop-test-"));
+  const testDeployCfgPath = path.join(persistDir, "deploy.test.json");
+  const testD1Id = crypto.randomUUID();
+  fs.writeFileSync(
+    testDeployCfgPath,
+    JSON.stringify({
+      workerName: "draftdrop-test",
+      d1Name: "draftdrop-db",
+      d1Id: testD1Id,
+      r2BucketName: "draftdrop-media",
+      domains: [],
+      authorEmail: "author@example.com",
+      senderEmail: "noreply@example.com",
+      appOrigin: "https://draftdrop.example.cn",
+      mediaCdnOrigin: "https://media.example.cn",
+    }),
+  );
+  const childEnv = {
+    ...process.env,
+    CI: "true",
+    DRAFTDROP_DEPLOY_CONFIG: testDeployCfgPath,
+    CF_PERSIST_TO: persistDir,
+  };
 
   // Apply D1 migration to isolated temp state
-  await runSyncCmd("npx", [
-    "wrangler",
-    "d1",
-    "migrations",
-    "apply",
-    "draftdrop-db",
-    "--local",
-    "--persist-to",
-    persistDir,
-  ]);
+  await runSyncCmd(
+    "npx",
+    [
+      "cf",
+      "d1",
+      "migrations",
+      "apply",
+      testD1Id,
+      "--local",
+      "--persist-to",
+      persistDir,
+      "--dir",
+      "worker/migrations",
+    ],
+    childEnv,
+  );
 
   const devProc = spawn(
     "npx",
-    ["wrangler", "dev", "--port", String(PORT), "--persist-to", persistDir, "--show-interactive-dev-session=false"],
-    { stdio: "pipe", env: { ...process.env, CI: "true" } },
+    ["cf", "dev", "--", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"],
+    { stdio: "pipe", env: childEnv },
   );
 
   let stderrBuf = "";
@@ -96,7 +125,7 @@ test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
   try {
     await waitForHealth();
   } catch (err) {
-    throw new Error(`${err.message}\nwrangler stderr:\n${stderrBuf}`);
+    throw new Error(`${err.message}\ncf dev stderr:\n${stderrBuf}`);
   }
 
   const authHeaders = { Authorization: `Bearer ${masterKey}` };
@@ -421,7 +450,7 @@ test("DraftDrop M1 Worker API end-to-end verification", async (t) => {
     const ab = await authorBoot.json();
     const abDraft = ab.items.find((i) => i.id === draftItem.id);
     const abHidden = ab.items.find((i) => i.id === sketchItem.id);
-    assert.ok(abDraft.mediaCdnUrl?.startsWith("https://media.nanoapp.cn/cdn-media/"), "visible item should have signed CDN URL");
+    assert.ok(abDraft.mediaCdnUrl?.startsWith("https://media.example.cn/cdn-media/"), "visible item should have signed CDN URL");
     assert.equal(abHidden.mediaCdnUrl, undefined, "hidden item must not expose signed CDN URL");
 
     // Signed /cdn-media/* route works without Cookie/Auth, caches as public, and rejects tamper/expiry/pin-rotate/expire

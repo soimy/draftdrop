@@ -198,15 +198,15 @@ test("dir_scan & .draftdrop.json: read-only directory scan, ignores hidden/build
   // writeProjectConfig stores non-secret metadata only; loadProjectConfig walks upward
   const { configPath: cfgPath, config: writtenCfg } = await writeProjectConfig(proj, {
     projectSlug: "zhixun-logo",
-    baseUrl: "https://draftdrop.nanoo.app/",
+    baseUrl: "https://draftdrop.example/",
     workspace: ".draftdrop",
   });
-  assert.equal(writtenCfg.baseUrl, "https://draftdrop.nanoo.app");
+  assert.equal(writtenCfg.baseUrl, "https://draftdrop.example");
   const loaded = await loadProjectConfig(nestedDir);
   assert.ok(loaded);
   assert.equal(loaded.configPath, cfgPath);
   assert.equal(loaded.config.projectSlug, "zhixun-logo");
-  assert.equal(loaded.config.baseUrl, "https://draftdrop.nanoo.app");
+  assert.equal(loaded.config.baseUrl, "https://draftdrop.example");
   assert.equal(loaded.config.workspace, ".draftdrop");
 
   // maxDepth cutoff, nonexistent dir, file path, corrupted image resilience, and .draftdrop/archive detection
@@ -388,7 +388,7 @@ test("draftdrop CLI spawn: init --dir isolation/repair, scan, and doctor --offli
   assert.equal(scanJson.totalCount, 1);
   assert.equal(scanJson.files[0].relativePath, "hero.png");
 
-  // doctor --offline --dir projB loads projB config cleanly
+  // doctor --offline --dir projB loads projB config cleanly and reports unset baseUrl without hardcoded fallback
   const docOut = await execFileAsync(process.execPath, [CLI_PATH, "doctor", "--offline", "--dir", projB], {
     cwd: projA,
     env: { ...process.env, DRAFTDROP_API_KEY: "", DRAFTDROP_URL: "" },
@@ -396,6 +396,20 @@ test("draftdrop CLI spawn: init --dir isolation/repair, scan, and doctor --offli
   const docJson = JSON.parse(docOut.stdout);
   assert.equal(docJson.projectConfig?.config?.projectSlug, "proj-b");
   assert.equal(docJson.projectConfigError, null);
+  assert.equal(docJson.baseUrl, null);
+  assert.equal(docJson.baseUrlSource, "unset");
+  assert.equal(docJson.ready, false);
+
+  // online doctor with unset URL must not hit any hardcoded author domain
+  const unsetOnlineOut = await execFileAsync(process.execPath, [CLI_PATH, "doctor", "--dir", projB], {
+    cwd: projA,
+    env: { ...process.env, DRAFTDROP_API_KEY: "", DRAFTDROP_URL: "" },
+  });
+  const unsetOnline = JSON.parse(unsetOnlineOut.stdout);
+  assert.equal(unsetOnline.baseUrl, null);
+  assert.equal(unsetOnline.baseUrlSource, "unset");
+  assert.equal(unsetOnline.remoteHealth?.reachable, false);
+  assert.match(unsetOnline.remoteHealth?.error || "", /DRAFTDROP_URL is not set/);
 });
 
 test("draftdrop-mcp stdio server responds to initialize and tools/list", async () => {

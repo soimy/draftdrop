@@ -3,7 +3,10 @@ node_modules/
 packages/*/dist/
 draftdrop-workspace/
 
-# Wrangler & Cloudflare local state
+# Cloudflare (`cf`) & local deployment state
+.cloudflare/
+dist/
+deploy.local.json
 .wrangler/
 .dev.vars
 .dev.vars.*
