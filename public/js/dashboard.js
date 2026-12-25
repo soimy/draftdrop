@@ -70,7 +70,7 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
     return;
   }
 
-  root.innerHTML = `<div class="dash-wrap"><p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载项目控制台…</span></p></div>`;
+  root.innerHTML = `<div class="dash-wrap"><p class="loading-inline"><span class="dd-spinner" aria-hidden="true"></span><span>正在加载项目控制台…</span></p></div>`;
   try {
     const data = await api.listProjects();
     state.projects = data.projects || [];
@@ -445,7 +445,7 @@ export function openProjectDialog(project, onSaved) {
 export async function openKeysDialog(projects) {
   const dialog = $("keysDialog");
   const body = $("keysDialogBody");
-  body.innerHTML = `<p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载 API Keys…</span></p>`;
+  body.innerHTML = `<p class="loading-inline"><span class="dd-spinner" aria-hidden="true"></span><span>正在加载 API Keys…</span></p>`;
   dialog.showModal();
 
   async function refresh(newPlaintextKey = null) {
@@ -578,7 +578,7 @@ export async function openRequestsDialog(project) {
   const dialog = $("requestsDialog");
   const body = $("requestsDialogBody");
   $("requestsDialogTitle").textContent = `访问申请 · ${project.title} (PIN: ${project.pinCode})`;
-  body.innerHTML = `<p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载申请记录…</span></p>`;
+  body.innerHTML = `<p class="loading-inline"><span class="dd-spinner" aria-hidden="true"></span><span>正在加载申请记录…</span></p>`;
   dialog.showModal();
 
   async function refresh() {

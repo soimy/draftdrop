@@ -98,7 +98,8 @@ test("runButtonAction enforces single-flight lock, spinner state, and restores o
     assert.equal(input.disabled, true);
     assert.equal(btn.classList.contains("is-busy"), true);
     assert.equal(btn.getAttribute("aria-busy"), "true");
-    assert.equal(btn.childNodes[0].tagName, "PROGRESS");
+    assert.equal(btn.childNodes[0].tagName, "SPAN");
+    assert.equal(btn.childNodes[0].className, "dd-spinner");
     assert.equal(btn.childNodes[1].textContent, "解锁中…");
     assert.equal(await second, undefined);
 

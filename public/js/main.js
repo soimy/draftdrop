@@ -451,7 +451,7 @@ function bindGlobalUi() {
         triggerBtn,
         async () => {
           if (!triggerBtn) {
-            countEl.innerHTML = `<span class="loading-inline" style="color:inherit;"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在处理 ${ids.length} 项…</span></span>`;
+            countEl.innerHTML = `<span class="loading-inline" style="color:inherit;"><span class="dd-spinner" aria-hidden="true"></span><span>正在处理 ${ids.length} 项…</span></span>`;
           }
           await api.batchItems(state.project.slug, { ids, action, ...extra });
           state.selectedIds.clear();

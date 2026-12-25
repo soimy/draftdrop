@@ -129,7 +129,7 @@ export async function runButtonAction(btn, fn, { busyText = null, disableEls = [
     btn.disabled = true;
     btn.classList.add("is-busy");
     btn.setAttribute("aria-busy", "true");
-    const spinner = document.createElement("progress");
+    const spinner = document.createElement("span");
     spinner.className = "dd-spinner";
     spinner.setAttribute("aria-hidden", "true");
     if (busyText !== null) {

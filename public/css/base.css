@@ -109,105 +109,39 @@ button.is-busy:disabled {
   cursor: progress;
 }
 
-/* Indeterminate loading spinner (<progress class="dd-spinner">) */
-@property --dd-arc-start {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@property --dd-arc-end {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@property --dd-dash-anim {
-  syntax: "*";
-  inherits: false;
-  initial-value: , dd-spinner-dash 2.4s ease-in-out infinite;
-}
-
-progress.dd-spinner {
+/* Indeterminate loading spinner (<span class="dd-spinner">) */
+.dd-spinner {
   --size: 13px;
   --thickness: 2px;
-  --spinner-color: currentColor;
-  --track-color: color-mix(in oklab, currentColor, transparent 74%);
-  --_duration: 0.9s;
-  --_from: calc(90deg + var(--dd-arc-start, 0deg));
-  --_to: calc(90deg + var(--dd-arc-end, 158deg));
   display: inline-block;
   flex-shrink: 0;
   width: var(--size);
   height: var(--size);
-  margin: 0;
-  padding: 0;
-  border: 0;
   border-radius: 50%;
-  appearance: none;
-  -webkit-appearance: none;
-  background: conic-gradient(
-      from var(--_from),
-      var(--spinner-color) calc(var(--_to) - var(--_from)),
-      transparent 0
-    )
-    var(--track-color);
-  animation:
-    dd-spinner-spin var(--_duration) linear infinite
-    var(--dd-dash-anim, );
-}
-
-progress.dd-spinner:indeterminate::-webkit-progress-bar,
-progress.dd-spinner:indeterminate::-webkit-progress-value,
-progress.dd-spinner:indeterminate::-moz-progress-bar {
-  display: none;
-  background: none;
-}
-
-@supports (background-clip: border-area) {
-  progress.dd-spinner {
-    background-clip: border-area;
-    border: var(--thickness) solid transparent;
-    background-origin: border-box;
-  }
-}
-
-@supports not (background-clip: border-area) {
-  progress.dd-spinner {
-    --clip-boundary: calc(100% - var(--thickness));
-    mask-image: radial-gradient(
-      farthest-side,
-      transparent calc(var(--clip-boundary) - 0.5px),
-      black var(--clip-boundary)
-    );
-  }
+  border: var(--thickness) solid color-mix(in oklab, currentColor, transparent 76%);
+  border-top-color: currentColor;
+  animation: dd-spinner-spin 0.75s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  progress.dd-spinner {
-    --_duration: 6s;
-    --dd-dash-anim: ;
-    --dd-arc-end: 158deg;
+  .dd-spinner {
+    animation-duration: 3s;
   }
 }
 
 @media (forced-colors: active) {
-  progress.dd-spinner {
-    forced-color-adjust: none;
-    --spinner-color: CanvasText;
-    --track-color: Canvas;
+  .dd-spinner {
+    border-color: GrayText;
+    border-top-color: CanvasText;
   }
 }
 
 @keyframes dd-spinner-spin {
-  to { rotate: 1turn; }
-}
-
-@keyframes dd-spinner-dash {
-  from { --dd-arc-start: 0deg; --dd-arc-end: 20deg; }
-  50% { --dd-arc-start: 100deg; --dd-arc-end: 340deg; }
-  to { --dd-arc-start: 360deg; --dd-arc-end: 380deg; }
+  to { transform: rotate(1turn); }
 }
 
 .loading-inline {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
