@@ -272,13 +272,27 @@
 }
 
 .batch-bar .icon-btn {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in oklab, var(--bg), transparent 86%);
   color: var(--bg);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: color-mix(in oklab, var(--bg), transparent 70%);
 }
 
-.batch-bar .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+.batch-bar .icon-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--bg), transparent 76%);
+  border-color: color-mix(in oklab, var(--bg), transparent 52%);
+  color: var(--bg);
+}
+
+.batch-bar .icon-btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.batch-bar .icon-btn.danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger), #000 14%);
+  border-color: color-mix(in oklab, var(--danger), #000 14%);
+  color: #fff;
 }
 
 /* Zone Header (for Scattered Sketches & Sections) */

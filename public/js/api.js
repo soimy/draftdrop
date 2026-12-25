@@ -1,3 +1,5 @@
+import { createKeyedPatchQueue } from "./utils.js";
+
 export class ApiError extends Error {
   constructor(status, message, data = null) {
     super(message);
@@ -151,3 +153,13 @@ export const api = {
   // Maintenance
   runMaintenance: () => request("/api/admin/maintenance", { method: "POST" }),
 };
+
+const enqueueItemPatch = createKeyedPatchQueue((compositeKey, payload) => {
+  const sep = compositeKey.indexOf("\0");
+  const slug = compositeKey.slice(0, sep);
+  const itemId = compositeKey.slice(sep + 1);
+  return api.updateItem(slug, itemId, payload);
+}, 220);
+
+api.patchItemQueued = (slug, itemId, payload, delayMs) =>
+  enqueueItemPatch(`${slug}\0${itemId}`, payload, delayMs);

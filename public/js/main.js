@@ -11,6 +11,7 @@ import {
   daysUntil,
   enableDialogLightDismiss,
   formatBytes,
+  runButtonAction,
   showToast,
 } from "./utils.js";
 import { configureWallHandlers, renderWall, updateBatchBar } from "./wall.js";
@@ -40,7 +41,7 @@ function hideAllViews() {
 export function navigate(path, replace = false) {
   if (replace) history.replaceState(null, "", path);
   else history.pushState(null, "", path);
-  renderRoute();
+  return renderRoute();
 }
 
 function updateThemeButton() {
@@ -68,13 +69,17 @@ function toggleColorScheme() {
 
 function openAuthorLogin() {
   const dialog = $("authorLoginDialog");
-  $("authorLoginError").textContent = "";
-  $("authorKeyInput").value = "";
-  dialog.showModal();
+  const submitBtn = $("authorLoginSubmitBtn");
+  if (!submitBtn?.classList.contains("is-busy")) {
+    $("authorLoginError").textContent = "";
+    $("authorKeyInput").value = "";
+  }
+  if (!dialog.open) dialog.showModal();
   $("authorKeyInput").focus();
 }
 
 let authChecked = false;
+let routeSeq = 0;
 
 async function refreshAuthState() {
   try {
@@ -87,9 +92,15 @@ async function refreshAuthState() {
   }
 }
 
-async function loadAndRenderProject(slug) {
+async function loadAndRenderProject(slug, { showBoot = false, seq = ++routeSeq } = {}) {
+  if (showBoot) {
+    hideAllViews();
+    const boot = $("viewBoot");
+    if (boot) boot.hidden = false;
+  }
   try {
     const data = await api.bootstrapProject(slug);
+    if (seq !== routeSeq) return;
     if (!data || !data.project) {
       throw new Error("响应数据不完整，请点击重试");
     }
@@ -158,11 +169,22 @@ async function loadAndRenderProject(slug) {
         </div>
       `;
       $("bannerReqsBtn")?.addEventListener("click", () => openRequestsDialog(state.project));
-      $("bannerExtendBtn")?.addEventListener("click", async () => {
-        await api.updateProject(state.project.slug, { extendDays: 30 });
-        showToast("已续期 30 天");
-        await loadAndRenderProject(slug);
-      });
+      const extendBtn = $("bannerExtendBtn");
+      extendBtn?.addEventListener("click", () =>
+        runButtonAction(
+          extendBtn,
+          async () => {
+            try {
+              await api.updateProject(state.project.slug, { extendDays: 30 });
+              showToast("已续期 30 天");
+              await loadAndRenderProject(slug);
+            } catch (err) {
+              showToast(err.message || "续期失败，请重试");
+            }
+          },
+          { busyText: "续期中…" },
+        ),
+      );
     } else {
       warnEl.hidden = true;
     }
@@ -171,6 +193,7 @@ async function loadAndRenderProject(slug) {
     renderWall();
     renderDrawerContent();
   } catch (err) {
+    if (seq !== routeSeq) return;
     hideAllViews();
     state.project = null;
     if (err.status === 401 && err.code === "PIN_REQUIRED") {
@@ -210,19 +233,23 @@ async function loadAndRenderProject(slug) {
       </div>`;
     $("gateErrorMsg").textContent = err.message || "网络异常，请重试";
     $("gateRetryBtn").addEventListener("click", () => {
-      hideAllViews();
-      const boot = $("viewBoot");
-      if (boot) boot.hidden = false;
-      loadAndRenderProject(slug);
+      loadAndRenderProject(slug, { showBoot: true });
     });
   }
 }
 
 async function renderRoute() {
+  const seq = ++routeSeq;
   state.route = parseRoute(location.pathname);
   if (state.route.page === "home") {
     document.title = "DraftDrop · 设计稿投递与演进评审";
-    if (!authChecked) await refreshAuthState();
+    if (!authChecked) {
+      hideAllViews();
+      const boot = $("viewBoot");
+      if (boot) boot.hidden = false;
+      await refreshAuthState();
+    }
+    if (seq !== routeSeq) return;
     hideAllViews();
     await renderHomeView({
       navigate,
@@ -237,7 +264,8 @@ async function renderRoute() {
     renderWall();
     return;
   }
-  await loadAndRenderProject(state.route.slug);
+  const showBoot = $("viewProject").hidden || state.project?.slug !== state.route.slug;
+  await loadAndRenderProject(state.route.slug, { showBoot, seq });
 }
 
 function bindGlobalUi() {
@@ -250,25 +278,34 @@ function bindGlobalUi() {
   });
 
   // Author login form
-  $("authorLoginForm").addEventListener("submit", async (e) => {
+  $("authorLoginForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    const submitBtn = $("authorLoginSubmitBtn");
+    const keyInput = $("authorKeyInput");
+    const cancelBtn = $("authorLoginCancelBtn");
     const errEl = $("authorLoginError");
-    errEl.textContent = "";
-    const key = $("authorKeyInput").value.trim();
+    const key = keyInput.value.trim();
     if (!key) {
       errEl.textContent = "请输入 API Key";
       return;
     }
-    try {
-      const res = await api.loginSession(key);
-      state.auth = res;
-      $("authorLoginDialog").close();
-      showToast("已解锁作者模式");
-      state.project = null;
-      await renderRoute();
-    } catch (err) {
-      errEl.textContent = err.status === 401 ? "API Key 无效或已吊销" : err.message;
-    }
+    runButtonAction(
+      submitBtn,
+      async () => {
+        errEl.textContent = "";
+        try {
+          const res = await api.loginSession(key);
+          state.auth = res;
+          $("authorLoginDialog").close();
+          showToast("已解锁作者模式");
+          state.project = null;
+          await renderRoute();
+        } catch (err) {
+          errEl.textContent = err.status === 401 ? "API Key 无效或已吊销" : err.message;
+        }
+      },
+      { busyText: "解锁中…", disableEls: [keyInput, cancelBtn] },
+    );
   });
 
   $("brandHomeLink").addEventListener("click", (e) => {
@@ -276,15 +313,24 @@ function bindGlobalUi() {
     navigate("/");
   });
 
-  $("authorModeBtn").addEventListener("click", async () => {
+  $("authorModeBtn").addEventListener("click", () => {
     if (state.role.isAuthor) {
-      if (confirm("当前处于作者模式。是否退出作者模式以预览普通访客视角？")) {
-        await api.logoutSession();
-        state.auth = { authenticated: false, scope: null, projectId: null };
-        state.project = null;
-        showToast("已切回访客视角");
-        await renderRoute();
-      }
+      if (!confirm("当前处于作者模式。是否退出作者模式以预览普通访客视角？")) return;
+      runButtonAction(
+        $("authorModeBtn"),
+        async () => {
+          try {
+            await api.logoutSession();
+            state.auth = { authenticated: false, scope: null, projectId: null };
+            state.project = null;
+            showToast("已切回访客视角");
+            await renderRoute();
+          } catch (err) {
+            showToast(err.message || "退出失败，请重试");
+          }
+        },
+        { busyText: "退出中…" },
+      );
     } else {
       openAuthorLogin();
     }
@@ -386,36 +432,61 @@ function bindGlobalUi() {
     renderWall();
   });
 
-  async function runBatch(action, extra = {}) {
+  let batchBusy = false;
+  async function runBatch(action, extra = {}, triggerBtn = null) {
+    if (batchBusy) return;
     const ids = [...state.selectedIds];
     if (!ids.length) {
       showToast("请先勾选至少一个稿件");
       return;
     }
-    await api.batchItems(state.project.slug, { ids, action, ...extra });
-    state.selectedIds.clear();
-    updateBatchBar();
-    await loadAndRenderProject(state.project.slug);
-    showToast(`批量操作完成（${ids.length} 项）`);
+    const barControls = [...$("batchBar").querySelectorAll("button, select")].filter(
+      (el) => el !== triggerBtn,
+    );
+    const countEl = $("batchCountText");
+    const prevCountText = countEl.textContent;
+    batchBusy = true;
+    try {
+      await runButtonAction(
+        triggerBtn,
+        async () => {
+          if (!triggerBtn) {
+            countEl.innerHTML = `<span class="loading-inline" style="color:inherit;"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在处理 ${ids.length} 项…</span></span>`;
+          }
+          await api.batchItems(state.project.slug, { ids, action, ...extra });
+          state.selectedIds.clear();
+          updateBatchBar();
+          await loadAndRenderProject(state.project.slug);
+          showToast(`批量操作完成（${ids.length} 项）`);
+        },
+        { busyText: "处理中…", disableEls: barControls },
+      );
+    } catch (err) {
+      countEl.textContent = prevCountText;
+      showToast(err.message || "批量操作失败，请重试");
+    } finally {
+      batchBusy = false;
+    }
   }
 
-  $("batchHideBtn").addEventListener("click", () => runBatch("hide"));
-  $("batchUnhideBtn").addEventListener("click", () => runBatch("unhide"));
+  $("batchHideBtn").addEventListener("click", (e) => runBatch("hide", {}, e.currentTarget));
+  $("batchUnhideBtn").addEventListener("click", (e) => runBatch("unhide", {}, e.currentTarget));
   $("batchStageSelect").addEventListener("change", async (e) => {
     const stage = e.target.value;
     e.target.value = "";
     if (!stage) return;
     await runBatch("set_stage", { stage });
   });
-  $("batchTagBtn").addEventListener("click", async () => {
+  $("batchTagBtn").addEventListener("click", async (e) => {
+    if (batchBusy) return;
     const tag = prompt("输入要批量添加的标签：");
     if (!tag || !tag.trim()) return;
-    await runBatch("add_tag", { tag: tag.trim() });
+    await runBatch("add_tag", { tag: tag.trim() }, e.currentTarget);
   });
-  $("batchDeleteBtn").addEventListener("click", async () => {
-    if (!state.selectedIds.size) return;
+  $("batchDeleteBtn").addEventListener("click", async (e) => {
+    if (batchBusy || !state.selectedIds.size) return;
     if (!confirm(`确定永久删除所选 ${state.selectedIds.size} 件稿件并释放 R2 空间吗？`)) return;
-    await runBatch("delete");
+    await runBatch("delete", {}, e.currentTarget);
   });
 
   // Global keyboard shortcuts (outside modals)

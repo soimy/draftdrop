@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { state } from "./state.js";
-import { $, escapeHtml, formatBytes, showToast, STAGE_META } from "./utils.js";
+import { $, escapeHtml, formatBytes, runButtonAction, showToast, STAGE_META } from "./utils.js";
 
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
 
@@ -243,80 +243,83 @@ export function initUpload(onUploaded) {
     if (!$("uploadSubmitBtn").disabled) clearQueue();
   });
 
-  $("uploadForm").addEventListener("submit", async (e) => {
+  $("uploadForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    const submitBtn = $("uploadSubmitBtn");
+    if (submitBtn.classList.contains("is-busy")) return;
     if (!queuedFiles.length) {
       showToast("请先选择或拖入至少一张图片");
       return;
     }
 
-    const submitBtn = $("uploadSubmitBtn");
     const statusEl = $("uploadStatus");
-    submitBtn.disabled = true;
+    runButtonAction(
+      submitBtn,
+      async () => {
+        const slug = state.project.slug;
+        const stage = $("uploadStage").value;
+        const tags = $("uploadTags").value.trim();
+        const parentId = $("uploadParent").value;
+        const refId = $("uploadRef").value;
+        const refTags = $("uploadRefTags")
+          .value.split(/[,，]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const keepOrig = $("uploadKeepOrig").checked;
+        const darkPlate = $("uploadDarkPlate").checked;
 
-    const slug = state.project.slug;
-    const stage = $("uploadStage").value;
-    const tags = $("uploadTags").value.trim();
-    const parentId = $("uploadParent").value;
-    const refId = $("uploadRef").value;
-    const refTags = $("uploadRefTags")
-      .value.split(/[,，]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const keepOrig = $("uploadKeepOrig").checked;
-    const darkPlate = $("uploadDarkPlate").checked;
+        let uploaded = 0;
+        let deduped = 0;
+        try {
+          for (let i = 0; i < queuedFiles.length; i++) {
+            const entry = queuedFiles[i];
+            statusEl.textContent = `正在处理并上传 (${i + 1}/${queuedFiles.length})：${entry.title}…`;
+            const prep = await prepareUploadPayload(entry.file, keepOrig);
 
-    let uploaded = 0;
-    let deduped = 0;
-    try {
-      for (let i = 0; i < queuedFiles.length; i++) {
-        const entry = queuedFiles[i];
-        statusEl.textContent = `正在处理并上传 (${i + 1}/${queuedFiles.length})：${entry.title}…`;
-        const prep = await prepareUploadPayload(entry.file, keepOrig);
+            const fd = new FormData();
+            fd.append("file", prep.mainFile, prep.mainFile.name);
+            if (prep.thumbFile) fd.append("thumb", prep.thumbFile, prep.thumbFile.name);
+            fd.append("stage", stage);
+            fd.append("title", entry.title.trim() || "未命名稿件");
+            fd.append("tags", tags);
+            fd.append("darkPlate", String(darkPlate));
+            fd.append("width", String(prep.width));
+            fd.append("height", String(prep.height));
+            fd.append("source", "web");
 
-        const fd = new FormData();
-        fd.append("file", prep.mainFile, prep.mainFile.name);
-        if (prep.thumbFile) fd.append("thumb", prep.thumbFile, prep.thumbFile.name);
-        fd.append("stage", stage);
-        fd.append("title", entry.title.trim() || "未命名稿件");
-        fd.append("tags", tags);
-        fd.append("darkPlate", String(darkPlate));
-        fd.append("width", String(prep.width));
-        fd.append("height", String(prep.height));
-        fd.append("source", "web");
+            const res = await api.uploadItem(slug, fd);
+            if (res.deduplicated) deduped += 1;
+            else uploaded += 1;
 
-        const res = await api.uploadItem(slug, fd);
-        if (res.deduplicated) deduped += 1;
-        else uploaded += 1;
+            if (parentId && res.item?.id && parentId !== res.item.id) {
+              await api.createRelation(slug, {
+                sourceItemId: parentId,
+                targetItemId: res.item.id,
+                relationType: "evolved_from",
+              }).catch(() => {});
+            }
+            if (refId && res.item?.id && refId !== res.item.id) {
+              await api.createRelation(slug, {
+                sourceItemId: refId,
+                targetItemId: res.item.id,
+                relationType: "inspired_by",
+                relationTags: refTags,
+              }).catch(() => {});
+            }
+          }
 
-        if (parentId && res.item?.id && parentId !== res.item.id) {
-          await api.createRelation(slug, {
-            sourceItemId: parentId,
-            targetItemId: res.item.id,
-            relationType: "evolved_from",
-          }).catch(() => {});
+          clearQueue();
+          dialog.close();
+          showToast(
+            `上传完成：新增 ${uploaded} 张${deduped ? `（跳过重复 ${deduped} 张）` : ""}`,
+          );
+          if (onUploadedCallback) await onUploadedCallback();
+        } catch (err) {
+          statusEl.textContent = `上传失败：${err.message}`;
+          showToast(err.message);
         }
-        if (refId && res.item?.id && refId !== res.item.id) {
-          await api.createRelation(slug, {
-            sourceItemId: refId,
-            targetItemId: res.item.id,
-            relationType: "inspired_by",
-            relationTags: refTags,
-          }).catch(() => {});
-        }
-      }
-
-      clearQueue();
-      dialog.close();
-      showToast(
-        `上传完成：新增 ${uploaded} 张${deduped ? `（跳过重复 ${deduped} 张）` : ""}`,
-      );
-      if (onUploadedCallback) await onUploadedCallback();
-    } catch (err) {
-      statusEl.textContent = `上传失败：${err.message}`;
-      showToast(err.message);
-    } finally {
-      submitBtn.disabled = false;
-    }
+      },
+      { busyText: "上传中…" },
+    );
   });
 }

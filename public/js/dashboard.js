@@ -8,6 +8,7 @@ import {
   formatBytes,
   formatDate,
   formatTime,
+  runButtonAction,
   showToast,
 } from "./utils.js";
 
@@ -69,7 +70,7 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
     return;
   }
 
-  root.innerHTML = `<div class="dash-wrap"><p class="gate-sub">正在加载项目控制台…</p></div>`;
+  root.innerHTML = `<div class="dash-wrap"><p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载项目控制台…</span></p></div>`;
   try {
     const data = await api.listProjects();
     state.projects = data.projects || [];
@@ -195,19 +196,51 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
         } else if (act === "reqs") {
           openRequestsDialog(p);
         } else if (act === "extend") {
-          await api.updateProject(p.slug, { extendDays: 30 });
-          showToast("已续期 30 天");
-          renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+          await runButtonAction(
+            btn,
+            async () => {
+              try {
+                await api.updateProject(p.slug, { extendDays: 30 });
+                showToast("已续期 30 天");
+                await renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+              } catch (err) {
+                showToast(err.message || "续期失败，请重试");
+              }
+            },
+            { busyText: "续期中…" },
+          );
         } else if (act === "purge") {
+          if (btn.classList.contains("is-busy")) return;
           if (!confirm(`确定清理「${p.title}」在 R2 中的全部图片释放空间吗？此操作不可撤销。`)) return;
-          await api.deleteProject(p.slug, "purge");
-          showToast("已释放该项目 R2 空间");
-          renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+          await runButtonAction(
+            btn,
+            async () => {
+              try {
+                await api.deleteProject(p.slug, "purge");
+                showToast("已释放该项目 R2 空间");
+                await renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+              } catch (err) {
+                showToast(err.message || "清理失败，请重试");
+              }
+            },
+            { busyText: "清理中…" },
+          );
         } else if (act === "delete") {
+          if (btn.classList.contains("is-busy")) return;
           if (!confirm(`确定彻底删除项目「${p.title}」及其全部图片与评论吗？`)) return;
-          await api.deleteProject(p.slug, "delete");
-          showToast("项目已删除");
-          renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+          await runButtonAction(
+            btn,
+            async () => {
+              try {
+                await api.deleteProject(p.slug, "delete");
+                showToast("项目已删除");
+                await renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+              } catch (err) {
+                showToast(err.message || "删除失败，请重试");
+              }
+            },
+            { busyText: "删除中…" },
+          );
         }
       });
 
@@ -219,18 +252,40 @@ export async function renderHomeView({ navigate, onOpenAuthorLogin, onAuthChange
     openProjectDialog(null, () => renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged }));
   });
   $("dashKeysBtn").addEventListener("click", () => openKeysDialog(state.projects));
-  $("dashMaintBtn").addEventListener("click", async () => {
-    const res = await api.runMaintenance();
-    const s = res.summary;
-    showToast(`清理完成：过期 ${s.markedExpired}，释放 ${s.purgedProjects} 项目 / ${s.purgedObjects + s.orphansDeleted} 对象`);
-    renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
-  });
-  $("dashLogoutBtn").addEventListener("click", async () => {
-    await api.logoutSession();
-    state.auth = { authenticated: false, scope: null, projectId: null };
-    showToast("已退出作者模式");
-    onAuthChanged();
-  });
+  const maintBtn = $("dashMaintBtn");
+  maintBtn.addEventListener("click", () =>
+    runButtonAction(
+      maintBtn,
+      async () => {
+        try {
+          const res = await api.runMaintenance();
+          const s = res.summary;
+          showToast(`清理完成：过期 ${s.markedExpired}，释放 ${s.purgedProjects} 项目 / ${s.purgedObjects + s.orphansDeleted} 对象`);
+          await renderHomeView({ navigate, onOpenAuthorLogin, onAuthChanged });
+        } catch (err) {
+          showToast(err.message || "清理执行失败，请重试");
+        }
+      },
+      { busyText: "清理中…" },
+    ),
+  );
+  const logoutBtn = $("dashLogoutBtn");
+  logoutBtn.addEventListener("click", () =>
+    runButtonAction(
+      logoutBtn,
+      async () => {
+        try {
+          await api.logoutSession();
+          state.auth = { authenticated: false, scope: null, projectId: null };
+          showToast("已退出作者模式");
+          await onAuthChanged();
+        } catch (err) {
+          showToast(err.message || "退出失败，请重试");
+        }
+      },
+      { busyText: "退出中…" },
+    ),
+  );
 }
 
 export function openProjectDialog(project, onSaved) {
@@ -308,16 +363,28 @@ export function openProjectDialog(project, onSaved) {
   form.querySelectorAll("[data-close-dialog]").forEach((b) => b.addEventListener("click", () => dialog.close()));
 
   if (isEdit) {
-    $("pfRotatePin").addEventListener("click", async () => {
-      const res = await api.updateProject(project.slug, { rotatePin: true });
-      $("pfPin").value = res.project.pinCode;
-      showToast(`已轮换新 PIN：${res.project.pinCode}`);
-      if (onSaved) onSaved(res.project);
-    });
+    const rotateBtn = $("pfRotatePin");
+    rotateBtn.addEventListener("click", () =>
+      runButtonAction(
+        rotateBtn,
+        async () => {
+          try {
+            const res = await api.updateProject(project.slug, { rotatePin: true });
+            $("pfPin").value = res.project.pinCode;
+            showToast(`已轮换新 PIN：${res.project.pinCode}`);
+            if (onSaved) await onSaved(res.project);
+          } catch (err) {
+            showToast(err.message || "轮换 PIN 失败");
+          }
+        },
+        { busyText: "更换中…" },
+      ),
+    );
   }
 
-  form.onsubmit = async (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
+    const submitBtn = form.querySelector('[type="submit"]');
     const errEl = $("pfError");
     errEl.textContent = "";
     const title = $("pfTitle").value.trim();
@@ -354,16 +421,22 @@ export function openProjectDialog(project, onSaved) {
       payload.expiresInDays = Number($("pfExpiry").value) || 30;
     }
 
-    try {
-      const res = isEdit
-        ? await api.updateProject(project.slug, payload)
-        : await api.createProject(payload);
-      dialog.close();
-      showToast(isEdit ? "项目设置已更新" : `已创建项目 /p/${res.project.slug}（PIN: ${res.project.pinCode}）`);
-      if (onSaved) onSaved(res.project);
-    } catch (err) {
-      errEl.textContent = err.message;
-    }
+    runButtonAction(
+      submitBtn,
+      async () => {
+        try {
+          const res = isEdit
+            ? await api.updateProject(project.slug, payload)
+            : await api.createProject(payload);
+          dialog.close();
+          showToast(isEdit ? "项目设置已更新" : `已创建项目 /p/${res.project.slug}（PIN: ${res.project.pinCode}）`);
+          if (onSaved) await onSaved(res.project);
+        } catch (err) {
+          errEl.textContent = err.message;
+        }
+      },
+      { busyText: isEdit ? "保存中…" : "创建中…" },
+    );
   };
 
   dialog.showModal();
@@ -372,11 +445,17 @@ export function openProjectDialog(project, onSaved) {
 export async function openKeysDialog(projects) {
   const dialog = $("keysDialog");
   const body = $("keysDialogBody");
-  body.innerHTML = `<p class="field-hint">正在加载 API Keys…</p>`;
+  body.innerHTML = `<p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载 API Keys…</span></p>`;
   dialog.showModal();
 
   async function refresh(newPlaintextKey = null) {
-    const data = await api.listKeys();
+    let data;
+    try {
+      data = await api.listKeys();
+    } catch (err) {
+      body.innerHTML = `<p class="gate-status">加载失败：${escapeHtml(err.message)}</p>`;
+      return;
+    }
     const keys = data.keys || [];
     body.innerHTML = `
       ${
@@ -450,28 +529,45 @@ export async function openKeysDialog(projects) {
     scopeEl.addEventListener("change", syncProjVis);
     syncProjVis();
 
-    $("createKeyForm").addEventListener("submit", async (e) => {
+    $("createKeyForm").addEventListener("submit", (e) => {
       e.preventDefault();
+      const submitBtn = e.currentTarget.querySelector('[type="submit"]');
       const name = $("ckName").value.trim();
       if (!name) return;
       const scope = scopeEl.value;
       const payload = { name, scope };
       if (scope !== "admin") payload.projectId = $("ckProject").value;
-      try {
-        const res = await api.createKey(payload);
-        showToast("已签发新 API Key");
-        await refresh(res.apiKey);
-      } catch (err) {
-        showToast(err.message);
-      }
+      runButtonAction(
+        submitBtn,
+        async () => {
+          try {
+            const res = await api.createKey(payload);
+            showToast("已签发新 API Key");
+            await refresh(res.apiKey);
+          } catch (err) {
+            showToast(err.message);
+          }
+        },
+        { busyText: "签发中…" },
+      );
     });
 
     body.querySelectorAll("[data-revoke]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        await api.revokeKey(btn.dataset.revoke);
-        showToast("已吊销密钥");
-        await refresh();
-      });
+      btn.addEventListener("click", () =>
+        runButtonAction(
+          btn,
+          async () => {
+            try {
+              await api.revokeKey(btn.dataset.revoke);
+              showToast("已吊销密钥");
+              await refresh();
+            } catch (err) {
+              showToast(err.message || "吊销失败，请重试");
+            }
+          },
+          { busyText: "吊销中…" },
+        ),
+      );
     });
   }
 
@@ -482,11 +578,17 @@ export async function openRequestsDialog(project) {
   const dialog = $("requestsDialog");
   const body = $("requestsDialogBody");
   $("requestsDialogTitle").textContent = `访问申请 · ${project.title} (PIN: ${project.pinCode})`;
-  body.innerHTML = `<p class="field-hint">正在加载申请记录…</p>`;
+  body.innerHTML = `<p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载申请记录…</span></p>`;
   dialog.showModal();
 
   async function refresh() {
-    const data = await api.listAccessRequests(project.slug);
+    let data;
+    try {
+      data = await api.listAccessRequests(project.slug);
+    } catch (err) {
+      body.innerHTML = `<p class="gate-status">加载失败：${escapeHtml(err.message)}</p>`;
+      return;
+    }
     const list = data.requests || [];
     if (!list.length) {
       body.innerHTML = `<p class="field-hint">暂无访客申请记录。</p>`;
@@ -517,10 +619,20 @@ export async function openRequestsDialog(project) {
     });
 
     body.querySelectorAll("[data-toggle-req]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        await api.updateAccessRequest(project.slug, btn.dataset.toggleReq, btn.dataset.next);
-        await refresh();
-      });
+      btn.addEventListener("click", () =>
+        runButtonAction(
+          btn,
+          async () => {
+            try {
+              await api.updateAccessRequest(project.slug, btn.dataset.toggleReq, btn.dataset.next);
+              await refresh();
+            } catch (err) {
+              showToast(err.message || "更新失败，请重试");
+            }
+          },
+          { busyText: "更新中…" },
+        ),
+      );
     });
   }
 

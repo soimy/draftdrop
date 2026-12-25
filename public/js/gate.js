@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { $, escapeHtml, formatDate, showToast } from "./utils.js";
+import { $, escapeHtml, formatDate, runButtonAction, showToast } from "./utils.js";
 
 function isDefaultMark(mark) {
   const m = String(mark || "").trim().toLowerCase();
@@ -84,32 +84,35 @@ export function renderPinGate({ slug, projectMeta, requestedPath, onUnlocked, on
 
   const getPin = () => inputs.map((el) => el.value.replace(/\D/g, "")).join("");
 
-  async function submitPin() {
+  function submitPin() {
     const pin = getPin();
     if (pin.length !== 4) {
       pinStatus.className = "gate-status";
       pinStatus.textContent = "请输入完整的 4 位数字访问码";
       return;
     }
-    pinSubmitBtn.disabled = true;
-    pinStatus.textContent = "";
-    try {
-      await api.unlockProject(slug, pin);
-      showToast("验证通过");
-      await onUnlocked();
-    } catch (err) {
-      pinStatus.className = "gate-status";
-      pinStatus.textContent =
-        err.status === 429
-          ? "尝试次数过多，请稍后再试"
-          : err.status === 401
-            ? "访问码不正确，请检查后重试"
-            : err.message;
-      inputs.forEach((el) => (el.value = ""));
-      inputs[0].focus();
-    } finally {
-      pinSubmitBtn.disabled = false;
-    }
+    return runButtonAction(
+      pinSubmitBtn,
+      async () => {
+        pinStatus.textContent = "";
+        try {
+          await api.unlockProject(slug, pin);
+          showToast("验证通过");
+          await onUnlocked();
+        } catch (err) {
+          pinStatus.className = "gate-status";
+          pinStatus.textContent =
+            err.status === 429
+              ? "尝试次数过多，请稍后再试"
+              : err.status === 401
+                ? "访问码不正确，请检查后重试"
+                : err.message;
+          inputs.forEach((el) => (el.value = ""));
+          queueMicrotask(() => inputs[0].focus());
+        }
+      },
+      { busyText: "验证中…", disableEls: inputs },
+    );
   }
 
   inputs.forEach((input, idx) => {
@@ -165,35 +168,39 @@ export function renderPinGate({ slug, projectMeta, requestedPath, onUnlocked, on
   });
   $("gateAuthorBtn").addEventListener("click", onOpenAuthorLogin);
 
-  reqForm.addEventListener("submit", async (e) => {
+  reqForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const emailEl = $("reqEmailInput");
+    const noteEl = $("reqNoteInput");
     const statusEl = $("reqStatus");
     const btn = $("submitReqBtn");
     if (!emailEl.checkValidity()) {
       emailEl.reportValidity();
       return;
     }
-    btn.disabled = true;
-    statusEl.textContent = "";
-    try {
-      await api.requestAccess(slug, {
-        email: emailEl.value.trim(),
-        note: $("reqNoteInput").value.trim(),
-        website: $("reqWebsiteHp").value,
-        requestedPath,
-      });
-      statusEl.className = "gate-status ok";
-      statusEl.textContent = "申请已发送至作者邮箱，请留意回复。";
-      emailEl.value = "";
-      $("reqNoteInput").value = "";
-    } catch (err) {
-      statusEl.className = "gate-status";
-      statusEl.textContent =
-        err.status === 429 ? "你刚刚已发送过申请，请稍后再试" : err.message;
-    } finally {
-      btn.disabled = false;
-    }
+    runButtonAction(
+      btn,
+      async () => {
+        statusEl.textContent = "";
+        try {
+          await api.requestAccess(slug, {
+            email: emailEl.value.trim(),
+            note: noteEl.value.trim(),
+            website: $("reqWebsiteHp").value,
+            requestedPath,
+          });
+          statusEl.className = "gate-status ok";
+          statusEl.textContent = "申请已发送至作者邮箱，请留意回复。";
+          emailEl.value = "";
+          noteEl.value = "";
+        } catch (err) {
+          statusEl.className = "gate-status";
+          statusEl.textContent =
+            err.status === 429 ? "你刚刚已发送过申请，请稍后再试" : err.message;
+        }
+      },
+      { busyText: "发送中…", disableEls: [emailEl, noteEl, $("cancelReqBtn")] },
+    );
   });
 }
 

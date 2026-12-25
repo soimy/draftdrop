@@ -21,9 +21,10 @@
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "preview:static": "python3 -m http.server 8787 --directory public",
     "test:api": "node --test worker/test/api.test.mjs",
+    "test:ui": "node --test worker/test/ui-helpers.test.mjs",
     "cli:build": "npm --prefix packages/cli run build",
     "cli:test": "npm --prefix packages/cli test",
-    "test": "npm run typecheck && npm run test:api && npm run cli:test"
+    "test": "npm run typecheck && npm run test:api && npm run test:ui && npm run cli:test"
   },
   "dependencies": {
     "hono": "^4.11.0"

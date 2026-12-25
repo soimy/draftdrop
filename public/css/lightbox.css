@@ -91,9 +91,13 @@ dialog.lightbox::backdrop {
   white-space: nowrap;
 }
 
-.lb-btn:hover {
+.lb-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.28);
+}
+
+.lb-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .lb-btn.active {
@@ -586,11 +590,15 @@ dialog.lightbox::backdrop {
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
   color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
-.lb-mini-btn:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+.lb-mini-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.13); color: #fff; }
 .lb-mini-btn.accent { background: rgba(224, 72, 72, 0.2); border-color: rgba(224, 72, 72, 0.55); color: #fca5a5; }
-.lb-mini-btn.accent.active, .lb-mini-btn.accent:hover { background: #e04848; border-color: #e04848; color: #fff; }
+.lb-mini-btn.accent.active, .lb-mini-btn.accent:hover:not(:disabled) { background: #e04848; border-color: #e04848; color: #fff; }
 
 .lb-desc-box {
   font-size: 12.5px;
@@ -751,9 +759,18 @@ dialog.lightbox::backdrop {
 .comment-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .comment-coord { font-family: var(--font-mono); font-size: 10px; color: #7c8494; }
 .comment-ops { display: inline-flex; gap: 4px; }
-.comment-op-btn { font-size: 11px; padding: 1px 6px; border-radius: 4px; color: #9ca3af; }
-.comment-op-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.comment-op-btn.del:hover { background: rgba(220, 38, 38, 0.25); color: #fca5a5; }
+.comment-op-btn {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: #9ca3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.comment-op-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.comment-op-btn.del:hover:not(:disabled) { background: rgba(220, 38, 38, 0.25); color: #fca5a5; }
 
 .lb-panel-composer {
   border-top: 1px solid rgba(255, 255, 255, 0.09);
@@ -795,8 +812,13 @@ dialog.lightbox::backdrop {
   color: #fff;
   font-size: 12px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
-.lb-submit-btn:hover { background: #c42b2b; }
+.lb-submit-btn:hover:not(:disabled) { background: #c42b2b; }
+.lb-submit-btn:active:not(:disabled) { transform: translateY(0.5px); }
 
 /* Guides, Nav & Filmstrip */
 .lb-guide { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 4; }

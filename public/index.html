@@ -49,7 +49,7 @@
   <!-- View 0: Initial Loading State -->
   <div id="viewBoot" class="center-shell boot-shell" role="status">
     <span class="dd-logo-mark boot-mark" style="--logo-size:44px" aria-hidden="true"></span>
-    <p class="gate-sub">正在加载项目…</p>
+    <p class="loading-inline"><progress class="dd-spinner" aria-hidden="true"></progress><span>正在加载项目…</span></p>
   </div>
 
   <!-- View 1: Home / Author Dashboard -->
@@ -367,8 +367,8 @@
       </div>
       <div id="authorLoginError" class="gate-status"></div>
       <div class="modal-foot" style="padding:0;border:0;">
-        <button type="button" class="icon-btn" data-close-dialog>取消</button>
-        <button type="submit" class="icon-btn primary">解锁作者模式</button>
+        <button id="authorLoginCancelBtn" type="button" class="icon-btn" data-close-dialog>取消</button>
+        <button id="authorLoginSubmitBtn" type="submit" class="icon-btn primary">解锁作者模式</button>
       </div>
     </form>
   </dialog>

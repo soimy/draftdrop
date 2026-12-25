@@ -111,6 +111,102 @@ export function bindImeSafeEnterSubmit(textarea, form) {
   });
 }
 
+const busyButtons = new WeakSet();
+
+/**
+ * Single-flight lock + inline spinner feedback for async button/form actions.
+ * Prevents duplicate requests when users double-click under high network latency.
+ */
+export async function runButtonAction(btn, fn, { busyText = null, disableEls = [] } = {}) {
+  if (btn && busyButtons.has(btn)) return undefined;
+  if (btn) busyButtons.add(btn);
+
+  const prevNodes = btn ? [...btn.childNodes] : null;
+  const prevDisabled = btn ? btn.disabled : false;
+  const extraStates = disableEls.filter(Boolean).map((el) => [el, el.disabled]);
+
+  if (btn) {
+    btn.disabled = true;
+    btn.classList.add("is-busy");
+    btn.setAttribute("aria-busy", "true");
+    const spinner = document.createElement("progress");
+    spinner.className = "dd-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    if (busyText !== null) {
+      btn.replaceChildren(spinner, document.createTextNode(busyText));
+    } else {
+      btn.prepend(spinner);
+    }
+  }
+  for (const [el] of extraStates) el.disabled = true;
+
+  try {
+    return await fn();
+  } finally {
+    if (btn) {
+      busyButtons.delete(btn);
+      btn.classList.remove("is-busy");
+      btn.removeAttribute("aria-busy");
+      btn.disabled = prevDisabled;
+      if (prevNodes) btn.replaceChildren(...prevNodes);
+    }
+    for (const [el, wasDisabled] of extraStates) el.disabled = wasDisabled;
+  }
+}
+
+/**
+ * Debounces and serializes partial updates per key so rapid clicks coalesce
+ * into a single PATCH and never race out of order under high latency.
+ */
+export function createKeyedPatchQueue(executor, defaultDelayMs = 220) {
+  const entries = new Map();
+
+  function scheduleFlush(key, entry, delayMs) {
+    if (entry.timer) clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      entry.timer = null;
+      flush(key, entry);
+    }, delayMs);
+  }
+
+  async function flush(key, entry) {
+    if (entry.inFlight || !entry.pending) return;
+    const payload = entry.pending;
+    const waiters = entry.waiters;
+    entry.pending = null;
+    entry.waiters = [];
+    entry.inFlight = true;
+    try {
+      const result = await executor(key, payload);
+      for (const w of waiters) w.resolve(result);
+    } catch (err) {
+      for (const w of waiters) w.reject(err);
+    } finally {
+      entry.inFlight = false;
+      if (entry.pending) {
+        flush(key, entry);
+      } else if (!entry.timer) {
+        entries.delete(key);
+      }
+    }
+  }
+
+  return function enqueue(key, patch, delayMs = defaultDelayMs) {
+    let entry = entries.get(key);
+    if (!entry) {
+      entry = { pending: null, waiters: [], timer: null, inFlight: false };
+      entries.set(key, entry);
+    }
+    entry.pending = entry.pending ? { ...entry.pending, ...patch } : { ...patch };
+    return new Promise((resolve, reject) => {
+      entry.waiters.push({ resolve, reject });
+      if (!entry.inFlight) {
+        scheduleFlush(key, entry, delayMs);
+      }
+    });
+  };
+}
+
 /**
  * Group non-reference items into Evolution Tracks (connected components of `evolved_from`)
  * and isolate standalone `sketch` items into Scattered Sketches.

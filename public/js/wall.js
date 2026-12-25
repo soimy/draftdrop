@@ -7,6 +7,7 @@ import {
   escapeHtml,
   mediaPair,
   RELATION_TAG_PRESETS,
+  runButtonAction,
   showToast,
   STAGE_META,
 } from "./utils.js";
@@ -96,11 +97,20 @@ function renderStarsControl(item, interactive) {
     if (interactive) {
       b.addEventListener("click", async (e) => {
         e.stopPropagation();
+        const prev = item.rating;
         const next = item.rating === n ? 0 : n;
         item.rating = next;
         renderWall();
-        await api.updateItem(state.project.slug, item.id, { rating: next });
-        showToast(next ? `已打分 ${next}★` : "已清除评分");
+        try {
+          await api.patchItemQueued(state.project.slug, item.id, { rating: next });
+          if (item.rating === next) showToast(next ? `已打分 ${next}★` : "已清除评分");
+        } catch (err) {
+          if (item.rating === next) {
+            item.rating = prev;
+            renderWall();
+            showToast(err.message || "评分保存失败，请重试");
+          }
+        }
       });
     }
     wrap.appendChild(b);
@@ -135,10 +145,17 @@ function bindCardDragSort(card, item, orderedList) {
       : item.sortOrder - 1000;
 
     const dragged = state.items.find((x) => x.id === draggedId);
+    const prevOrder = dragged?.sortOrder;
     if (dragged) dragged.sortOrder = nextOrder;
     renderWall();
-    await api.updateItem(state.project.slug, draggedId, { sortOrder: nextOrder });
-    showToast("已更新自定义排序");
+    try {
+      await api.patchItemQueued(state.project.slug, draggedId, { sortOrder: nextOrder }, 120);
+      showToast("已更新自定义排序");
+    } catch (err) {
+      if (dragged && prevOrder !== undefined) dragged.sortOrder = prevOrder;
+      renderWall();
+      showToast(err.message || "排序保存失败，请重试");
+    }
   });
 }
 
@@ -404,10 +421,19 @@ function buildItemCard(item, opts) {
     starBtn.textContent = item.isStarred ? "★" : "☆";
     starBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      item.isStarred = !item.isStarred;
+      const next = !item.isStarred;
+      item.isStarred = next;
       renderWall();
-      await api.updateItem(state.project.slug, item.id, { isStarred: item.isStarred });
-      showToast(item.isStarred ? "已加入精选 ★" : "已取消精选");
+      try {
+        await api.patchItemQueued(state.project.slug, item.id, { isStarred: next });
+        if (item.isStarred === next) showToast(next ? "已加入精选 ★" : "已取消精选");
+      } catch (err) {
+        if (item.isStarred === next) {
+          item.isStarred = !next;
+          renderWall();
+          showToast(err.message || "操作失败，请重试");
+        }
+      }
     });
 
     const hideBtn = document.createElement("button");
@@ -417,10 +443,19 @@ function buildItemCard(item, opts) {
     hideBtn.textContent = item.isHidden ? "👁" : "⊘";
     hideBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      item.isHidden = !item.isHidden;
+      const next = !item.isHidden;
+      item.isHidden = next;
       renderWall();
-      await api.updateItem(state.project.slug, item.id, { isHidden: item.isHidden });
-      showToast(item.isHidden ? "已隐藏（访客不可见）" : "已恢复公开展示");
+      try {
+        await api.patchItemQueued(state.project.slug, item.id, { isHidden: next });
+        if (item.isHidden === next) showToast(next ? "已隐藏（访客不可见）" : "已恢复公开展示");
+      } catch (err) {
+        if (item.isHidden === next) {
+          item.isHidden = !next;
+          renderWall();
+          showToast(err.message || "操作失败，请重试");
+        }
+      }
     });
 
     const linkBtn = document.createElement("button");
@@ -797,10 +832,17 @@ export function renderWall() {
           const itemId = e.dataTransfer.getData("text/x-draftdrop-stage");
           const item = state.items.find((x) => x.id === itemId);
           if (!item || item.stage === stg) return;
+          const prevStage = item.stage;
           item.stage = stg;
           renderWall();
-          await api.updateItem(state.project.slug, item.id, { stage: stg });
-          showToast(`已移至「${STAGE_META[stg].label}」`);
+          try {
+            await api.patchItemQueued(state.project.slug, item.id, { stage: stg }, 120);
+            showToast(`已移至「${STAGE_META[stg].label}」`);
+          } catch (err) {
+            item.stage = prevStage;
+            renderWall();
+            showToast(err.message || "阶段更新失败，请重试");
+          }
         });
       }
 
@@ -898,8 +940,9 @@ export function openRelationDialog(targetItem, defaultType = "evolved_from", onD
     });
   });
 
-  form.onsubmit = async (e) => {
+  form.onsubmit = (e) => {
     e.preventDefault();
+    const submitBtn = form.querySelector('[type="submit"]');
     const errEl = $("relError");
     errEl.textContent = "";
     const sourceItemId = srcSel.value;
@@ -912,24 +955,30 @@ export function openRelationDialog(targetItem, defaultType = "evolved_from", onD
       .map((s) => s.trim())
       .filter(Boolean);
 
-    try {
-      const res = await api.createRelation(state.project.slug, {
-        sourceItemId,
-        targetItemId: targetItem.id,
-        relationType: typeSel.value,
-        relationTags,
-        note: $("relNoteInput").value.trim(),
-      });
-      const idx = state.relations.findIndex((r) => r.id === res.relation.id);
-      if (idx >= 0) state.relations[idx] = res.relation;
-      else state.relations.push(res.relation);
-      dialog.close();
-      showToast("已建立关联关系");
-      renderWall();
-      if (onDone) onDone();
-    } catch (err) {
-      errEl.textContent = err.message;
-    }
+    runButtonAction(
+      submitBtn,
+      async () => {
+        try {
+          const res = await api.createRelation(state.project.slug, {
+            sourceItemId,
+            targetItemId: targetItem.id,
+            relationType: typeSel.value,
+            relationTags,
+            note: $("relNoteInput").value.trim(),
+          });
+          const idx = state.relations.findIndex((r) => r.id === res.relation.id);
+          if (idx >= 0) state.relations[idx] = res.relation;
+          else state.relations.push(res.relation);
+          dialog.close();
+          showToast("已建立关联关系");
+          renderWall();
+          if (onDone) onDone();
+        } catch (err) {
+          errEl.textContent = err.message;
+        }
+      },
+      { busyText: "保存中…" },
+    );
   };
 
   dialog.showModal();

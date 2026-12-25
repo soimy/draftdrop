@@ -9,13 +9,14 @@ import {
   escapeHtml,
   formatTime,
   mediaPair,
+  runButtonAction,
   showToast,
   STAGE_META,
 } from "./utils.js";
 import { openRelationDialog, renderWall } from "./wall.js";
 
 let onDrawerRefresh = () => {};
-let descSaveTimer = null;
+let descSaveSeq = 0;
 let lbLoadToken = 0;
 let lbRetryTimer = null;
 const LB_MAX_AUTO_RETRIES = 2;
@@ -223,79 +224,171 @@ function renderAuthorMeta(item) {
   $("lbTitleInput").addEventListener("change", async (e) => {
     const title = e.target.value.trim();
     if (!title) return;
+    const prev = item.title;
     item.title = title;
     $("lbTitle").textContent = title;
-    await api.updateItem(state.project.slug, item.id, { title });
-    renderWall();
-    showToast("标题已保存");
+    try {
+      await api.patchItemQueued(state.project.slug, item.id, { title }, 120);
+      renderWall();
+      showToast("标题已保存");
+    } catch (err) {
+      item.title = prev;
+      $("lbTitle").textContent = prev;
+      e.target.value = prev;
+      showToast(err.message || "标题保存失败");
+    }
   });
 
   $("lbStageSel").addEventListener("change", async (e) => {
-    item.stage = e.target.value;
-    await api.updateItem(state.project.slug, item.id, { stage: item.stage });
-    renderWall();
-    showLightboxItem(state.lbIndex);
-    showToast(`阶段已改为「${STAGE_META[item.stage]?.label}」`);
+    const prev = item.stage;
+    const next = e.target.value;
+    item.stage = next;
+    try {
+      await api.patchItemQueued(state.project.slug, item.id, { stage: next }, 120);
+      renderWall();
+      showLightboxItem(state.lbIndex);
+      showToast(`阶段已改为「${STAGE_META[next]?.label}」`);
+    } catch (err) {
+      item.stage = prev;
+      e.target.value = prev;
+      showToast(err.message || "阶段更新失败");
+    }
   });
 
   $("lbRatingSel").addEventListener("change", async (e) => {
-    item.rating = Number(e.target.value);
-    await api.updateItem(state.project.slug, item.id, { rating: item.rating });
+    const prev = item.rating;
+    const next = Number(e.target.value);
+    item.rating = next;
     renderWall();
-    showToast(item.rating ? `已打分 ${item.rating}★` : "已清除评分");
+    try {
+      await api.patchItemQueued(state.project.slug, item.id, { rating: next });
+      showToast(next ? `已打分 ${next}★` : "已清除评分");
+    } catch (err) {
+      item.rating = prev;
+      e.target.value = String(prev || 0);
+      renderWall();
+      showToast(err.message || "评分保存失败");
+    }
   });
 
   $("lbTagsInput").addEventListener("change", async (e) => {
+    const prev = item.tags;
     const tags = e.target.value
       .split(/[,，]/)
       .map((s) => s.trim())
       .filter(Boolean);
     item.tags = tags;
-    await api.updateItem(state.project.slug, item.id, { tags });
-    renderWall();
-    showToast("标签已更新");
-  });
-
-  $("lbToggleHideBtn").addEventListener("click", async () => {
-    item.isHidden = !item.isHidden;
-    await api.updateItem(state.project.slug, item.id, { isHidden: item.isHidden });
-    renderWall();
-    renderAuthorMeta(item);
-    showToast(item.isHidden ? "已隐藏（访客不可见）" : "已恢复公开");
-  });
-
-  $("lbCoverBtn").addEventListener("click", async () => {
-    item.isTrackCover = !item.isTrackCover;
-    await api.updateItem(state.project.slug, item.id, { isTrackCover: item.isTrackCover });
-    renderWall();
-    renderAuthorMeta(item);
-    showToast(item.isTrackCover ? "已设为当前方案封面" : "已取消指定封面");
-  });
-
-  $("lbDarkPlateBtn").addEventListener("click", async () => {
-    item.darkPlate = !item.darkPlate;
-    await api.updateItem(state.project.slug, item.id, { darkPlate: item.darkPlate });
-    renderWall();
-    renderAuthorMeta(item);
-  });
-
-  $("lbDeleteItemBtn").addEventListener("click", async () => {
-    if (!confirm(`确定删除稿件「${item.title}」吗？R2 图片将一并释放。`)) return;
-    await api.deleteItem(state.project.slug, item.id);
-    state.items = state.items.filter((x) => x.id !== item.id);
-    state.relations = state.relations.filter(
-      (r) => r.sourceItemId !== item.id && r.targetItemId !== item.id,
-    );
-    state.comments = state.comments.filter((c) => c.itemId !== item.id);
-    state.lbList = state.lbList.filter((x) => x.id !== item.id);
-    renderWall();
-    onDrawerRefresh();
-    if (!state.lbList.length) closeLightbox();
-    else {
-      renderFilmstrip();
-      showLightboxItem(Math.min(state.lbIndex, state.lbList.length - 1));
+    try {
+      await api.patchItemQueued(state.project.slug, item.id, { tags }, 120);
+      renderWall();
+      showToast("标签已更新");
+    } catch (err) {
+      item.tags = prev;
+      e.target.value = (prev || []).join(", ");
+      showToast(err.message || "标签保存失败");
     }
-    showToast("稿件已删除");
+  });
+
+  const hideBtn = $("lbToggleHideBtn");
+  hideBtn.addEventListener("click", async () => {
+    const next = !item.isHidden;
+    let ok = false;
+    await runButtonAction(
+      hideBtn,
+      async () => {
+        try {
+          await api.updateItem(state.project.slug, item.id, { isHidden: next });
+          item.isHidden = next;
+          ok = true;
+        } catch (err) {
+          showToast(err.message || "操作失败，请重试");
+        }
+      },
+      { busyText: "保存中…" },
+    );
+    if (ok) {
+      renderWall();
+      renderAuthorMeta(item);
+      showToast(next ? "已隐藏（访客不可见）" : "已恢复公开");
+    }
+  });
+
+  const coverBtn = $("lbCoverBtn");
+  coverBtn.addEventListener("click", async () => {
+    const next = !item.isTrackCover;
+    let ok = false;
+    await runButtonAction(
+      coverBtn,
+      async () => {
+        try {
+          await api.updateItem(state.project.slug, item.id, { isTrackCover: next });
+          item.isTrackCover = next;
+          ok = true;
+        } catch (err) {
+          showToast(err.message || "操作失败，请重试");
+        }
+      },
+      { busyText: "保存中…" },
+    );
+    if (ok) {
+      renderWall();
+      renderAuthorMeta(item);
+      showToast(next ? "已设为当前方案封面" : "已取消指定封面");
+    }
+  });
+
+  const plateBtn = $("lbDarkPlateBtn");
+  plateBtn.addEventListener("click", async () => {
+    const next = !item.darkPlate;
+    let ok = false;
+    await runButtonAction(
+      plateBtn,
+      async () => {
+        try {
+          await api.updateItem(state.project.slug, item.id, { darkPlate: next });
+          item.darkPlate = next;
+          ok = true;
+        } catch (err) {
+          showToast(err.message || "操作失败，请重试");
+        }
+      },
+      { busyText: "保存中…" },
+    );
+    if (ok) {
+      renderWall();
+      renderAuthorMeta(item);
+    }
+  });
+
+  const delBtn = $("lbDeleteItemBtn");
+  delBtn.addEventListener("click", () => {
+    if (delBtn.classList.contains("is-busy")) return;
+    if (!confirm(`确定删除稿件「${item.title}」吗？R2 图片将一并释放。`)) return;
+    runButtonAction(
+      delBtn,
+      async () => {
+        try {
+          await api.deleteItem(state.project.slug, item.id);
+          state.items = state.items.filter((x) => x.id !== item.id);
+          state.relations = state.relations.filter(
+            (r) => r.sourceItemId !== item.id && r.targetItemId !== item.id,
+          );
+          state.comments = state.comments.filter((c) => c.itemId !== item.id);
+          state.lbList = state.lbList.filter((x) => x.id !== item.id);
+          renderWall();
+          onDrawerRefresh();
+          if (!state.lbList.length) closeLightbox();
+          else {
+            renderFilmstrip();
+            showLightboxItem(Math.min(state.lbIndex, state.lbList.length - 1));
+          }
+          showToast("稿件已删除");
+        } catch (err) {
+          showToast(err.message || "删除失败，请重试");
+        }
+      },
+      { busyText: "删除中…" },
+    );
   });
 }
 
@@ -350,7 +443,7 @@ function renderEvolutionAndRefs(item) {
         const delBtn = e.target.closest("[data-unrel]");
         if (delBtn) {
           e.stopPropagation();
-          removeRelation(delBtn.dataset.unrel);
+          removeRelation(delBtn.dataset.unrel, delBtn);
           return;
         }
         jumpToItemInLightbox(node.id);
@@ -397,7 +490,7 @@ function renderEvolutionAndRefs(item) {
         const delBtn = e.target.closest("[data-unrel]");
         if (delBtn) {
           e.stopPropagation();
-          removeRelation(delBtn.dataset.unrel);
+          removeRelation(delBtn.dataset.unrel, delBtn);
           return;
         }
         jumpToItemInLightbox(other.id);
@@ -407,13 +500,23 @@ function renderEvolutionAndRefs(item) {
   }
 }
 
-async function removeRelation(relId) {
-  await api.deleteRelation(state.project.slug, relId);
-  state.relations = state.relations.filter((r) => r.id !== relId);
-  renderWall();
-  const item = currentItem();
-  if (item) renderEvolutionAndRefs(item);
-  showToast("已移除关联");
+async function removeRelation(relId, btn = null) {
+  await runButtonAction(
+    btn,
+    async () => {
+      try {
+        await api.deleteRelation(state.project.slug, relId);
+        state.relations = state.relations.filter((r) => r.id !== relId);
+        renderWall();
+        const item = currentItem();
+        if (item) renderEvolutionAndRefs(item);
+        showToast("已移除关联");
+      } catch (err) {
+        showToast(err.message || "移除关联失败");
+      }
+    },
+    { busyText: "" },
+  );
 }
 
 function jumpToItemInLightbox(itemId) {
@@ -579,9 +682,13 @@ function renderPins() {
         pin.removeEventListener("pointerup", onUp);
         pin.removeEventListener("pointercancel", onUp);
         if (moved && state.role.canManage) {
-          await api.updateComment(state.project.slug, c.id, { x: c.x, y: c.y });
-          renderCommentList();
-          showToast(`已调整标点 #${num} 位置`);
+          try {
+            await api.updateComment(state.project.slug, c.id, { x: c.x, y: c.y });
+            renderCommentList();
+            showToast(`已调整标点 #${num} 位置`);
+          } catch (err) {
+            showToast(err.message || "标点位置保存失败");
+          }
         } else {
           selectComment(c.id, true);
         }
@@ -679,7 +786,7 @@ function renderCommentList() {
       const opBtn = e.target.closest("[data-op]");
       if (opBtn && state.role.canManage) {
         e.stopPropagation();
-        await handleCommentOp(c, opBtn.dataset.op);
+        await handleCommentOp(c, opBtn.dataset.op, opBtn);
         return;
       }
       if (isPinned && !state.lbShowPins) {
@@ -692,34 +799,50 @@ function renderCommentList() {
   }
 }
 
-async function handleCommentOp(c, op) {
-  if (op === "resolve") {
-    c.resolved = !c.resolved;
-    await api.updateComment(state.project.slug, c.id, { resolved: c.resolved });
-    showToast(c.resolved ? "已标记已处理" : "已重开点评");
-  } else if (op === "edit") {
-    const next = prompt("编辑点评内容：", c.text);
-    if (!next || !next.trim()) return;
-    c.text = next.trim();
-    await api.updateComment(state.project.slug, c.id, { text: c.text });
-    showToast("已更新点评");
-  } else if (op === "delete") {
-    await api.deleteComment(state.project.slug, c.id);
-    state.comments = state.comments.filter((x) => x.id !== c.id);
-    showToast("已删除点评");
+async function handleCommentOp(c, op, opBtn = null) {
+  if (opBtn?.classList.contains("is-busy")) return;
+  let nextText = null;
+  if (op === "edit") {
+    const edited = prompt("编辑点评内容：", c.text);
+    if (!edited || !edited.trim()) return;
+    nextText = edited.trim();
   }
-  syncLightboxControls();
-  renderPins();
-  renderCommentList();
-  renderWall();
-  onDrawerRefresh();
+  await runButtonAction(
+    opBtn,
+    async () => {
+      try {
+        if (op === "resolve") {
+          const next = !c.resolved;
+          await api.updateComment(state.project.slug, c.id, { resolved: next });
+          c.resolved = next;
+          showToast(c.resolved ? "已标记已处理" : "已重开点评");
+        } else if (op === "edit") {
+          await api.updateComment(state.project.slug, c.id, { text: nextText });
+          c.text = nextText;
+          showToast("已更新点评");
+        } else if (op === "delete") {
+          await api.deleteComment(state.project.slug, c.id);
+          state.comments = state.comments.filter((x) => x.id !== c.id);
+          showToast("已删除点评");
+        }
+        syncLightboxControls();
+        renderPins();
+        renderCommentList();
+        renderWall();
+        onDrawerRefresh();
+      } catch (err) {
+        showToast(err.message || "点评操作失败，请重试");
+      }
+    },
+    { busyText: op === "delete" ? "删除中…" : "保存中…" },
+  );
 }
 
 async function addComment({ text, tag, x = null, y = null }) {
   const item = currentItem();
-  if (!item) return;
+  if (!item) return false;
   const clean = text.trim();
-  if (!clean) return;
+  if (!clean) return false;
 
   try {
     const res = await api.createComment(state.project.slug, item.id, {
@@ -737,8 +860,10 @@ async function addComment({ text, tag, x = null, y = null }) {
     renderWall();
     onDrawerRefresh();
     showToast(typeof x === "number" ? `已添加定位点评 (${x}%, ${y}%)` : "已发布整体点评");
+    return true;
   } catch (err) {
     showToast(err.message);
+    return false;
   }
 }
 
@@ -932,14 +1057,24 @@ export function initLightbox(drawerRefreshCb) {
     const item = currentItem();
     if (!item || !state.role.canManage) return;
     item.description = $("lbDesignDesc").value;
+    const seq = ++descSaveSeq;
+    const itemId = item.id;
     $("descSavedHint").textContent = "保存中…";
-    clearTimeout(descSaveTimer);
-    descSaveTimer = setTimeout(async () => {
-      await api.updateItem(state.project.slug, item.id, { description: item.description });
-      $("descSavedHint").textContent = "已保存 ✓";
-      renderWall();
-      onDrawerRefresh();
-    }, 500);
+    api
+      .patchItemQueued(state.project.slug, itemId, { description: item.description }, 500)
+      .then(() => {
+        if (seq === descSaveSeq && currentItem()?.id === itemId) {
+          $("descSavedHint").textContent = "已保存 ✓";
+        }
+        renderWall();
+        onDrawerRefresh();
+      })
+      .catch((err) => {
+        if (seq === descSaveSeq && currentItem()?.id === itemId) {
+          $("descSavedHint").textContent = "保存失败";
+        }
+        showToast(err.message || "设计说明保存失败");
+      });
   });
 
   $("lbAddEvoBtn").addEventListener("click", () => {
@@ -958,14 +1093,22 @@ export function initLightbox(drawerRefreshCb) {
     renderCompareStage();
   });
 
-  $("pinComposer").addEventListener("submit", async (e) => {
+  $("pinComposer").addEventListener("submit", (e) => {
     e.preventDefault();
+    const submitBtn = e.currentTarget.querySelector('[type="submit"]');
     if (!state.lbPendingPin) return;
-    const text = $("pinComposerText").value.trim();
+    const textEl = $("pinComposerText");
+    const text = textEl.value.trim();
     if (!text) return;
     const { x, y, tag } = state.lbPendingPin;
-    closePinComposer();
-    await addComment({ text, tag, x, y });
+    runButtonAction(
+      submitBtn,
+      async () => {
+        const ok = await addComment({ text, tag, x, y });
+        if (ok) closePinComposer();
+      },
+      { busyText: "发布中…", disableEls: [textEl, $("pinComposerCancel")] },
+    );
   });
   $("pinComposerCancel").addEventListener("click", closePinComposer);
 
@@ -983,12 +1126,20 @@ export function initLightbox(drawerRefreshCb) {
     $("panelComposerTags").querySelectorAll(".pin-tag-chip").forEach((b) => b.classList.toggle("active", b === btn));
   });
 
-  $("panelCommentForm").addEventListener("submit", async (e) => {
+  $("panelCommentForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const text = $("panelCommentText").value.trim();
+    const submitBtn = e.currentTarget.querySelector('[type="submit"]');
+    const textEl = $("panelCommentText");
+    const text = textEl.value.trim();
     if (!text) return;
-    $("panelCommentText").value = "";
-    await addComment({ text, tag: state.lbPanelTag });
+    runButtonAction(
+      submitBtn,
+      async () => {
+        const ok = await addComment({ text, tag: state.lbPanelTag });
+        if (ok) textEl.value = "";
+      },
+      { busyText: "发布中…", disableEls: [textEl] },
+    );
   });
 
   $("reviewerInput").value = state.reviewer;
@@ -1134,17 +1285,33 @@ export function initLightbox(drawerRefreshCb) {
     state.lbGuide = !state.lbGuide;
     syncLightboxControls();
   });
-  $("lbStarBtn").addEventListener("click", async () => {
+  const lbStarBtn = $("lbStarBtn");
+  lbStarBtn.addEventListener("click", async () => {
     const item = currentItem();
     if (!item || !state.role.canManage) return;
-    item.isStarred = !item.isStarred;
-    await api.updateItem(state.project.slug, item.id, { isStarred: item.isStarred });
-    syncLightboxControls();
-    renderFilmstrip();
-    highlightFilmstrip();
-    renderWall();
-    onDrawerRefresh();
-    showToast(item.isStarred ? "已加入精选 ★" : "已取消精选");
+    const next = !item.isStarred;
+    let ok = false;
+    await runButtonAction(
+      lbStarBtn,
+      async () => {
+        try {
+          await api.updateItem(state.project.slug, item.id, { isStarred: next });
+          item.isStarred = next;
+          ok = true;
+        } catch (err) {
+          showToast(err.message || "操作失败，请重试");
+        }
+      },
+      { busyText: "保存中…" },
+    );
+    if (ok) {
+      syncLightboxControls();
+      renderFilmstrip();
+      highlightFilmstrip();
+      renderWall();
+      onDrawerRefresh();
+      showToast(next ? "已加入精选 ★" : "已取消精选");
+    }
   });
 
   // Keyboard shortcuts inside Lightbox
@@ -1170,11 +1337,19 @@ export function initLightbox(drawerRefreshCb) {
       if (state.role.canManage && e.shiftKey) {
         const it = currentItem();
         if (it) {
+          const prev = it.rating;
           it.rating = 0;
-          await api.updateItem(state.project.slug, it.id, { rating: 0 });
           renderAuthorMeta(it);
           renderWall();
-          showToast("已清除评分");
+          try {
+            await api.patchItemQueued(state.project.slug, it.id, { rating: 0 });
+            showToast("已清除评分");
+          } catch (err) {
+            it.rating = prev;
+            renderAuthorMeta(it);
+            renderWall();
+            showToast(err.message || "清除评分失败");
+          }
         }
       } else {
         resetTransform();
@@ -1183,11 +1358,20 @@ export function initLightbox(drawerRefreshCb) {
       e.preventDefault();
       const it = currentItem();
       if (it) {
-        it.rating = Number(e.key);
-        await api.updateItem(state.project.slug, it.id, { rating: it.rating });
+        const prev = it.rating;
+        const next = Number(e.key);
+        it.rating = next;
         renderAuthorMeta(it);
         renderWall();
-        showToast(`已打分 ${it.rating}★`);
+        try {
+          await api.patchItemQueued(state.project.slug, it.id, { rating: next });
+          showToast(`已打分 ${next}★`);
+        } catch (err) {
+          it.rating = prev;
+          renderAuthorMeta(it);
+          renderWall();
+          showToast(err.message || "评分保存失败");
+        }
       }
     } else if (e.key === "c" || e.key === "C") { e.preventDefault(); setPinMode(!state.lbPinMode); }
     else if (e.key === "p" || e.key === "P") { e.preventDefault(); state.lbPanelOpen = !state.lbPanelOpen; syncLightboxControls(); }
